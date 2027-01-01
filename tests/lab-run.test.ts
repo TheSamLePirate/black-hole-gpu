@@ -120,7 +120,7 @@ test("a tool of this repository inside a run that holds the Mac goes through, an
   expect(existsSync(join(home, "in.end"))).toBe(true);
   expect(JSON.parse(readFileSync(join(home, "after.json"), "utf8")).label).toBe("packet");
   expect(existsSync(join(home, ".kerr-lab/chrome.lock"))).toBe(false);
-}, 30_000);
+}, 60_000);
 
 test("the run's name alone opens nothing: a stranger to it waits its turn", async () => {
   const home = dir();
@@ -141,7 +141,7 @@ test("the run's name alone opens nothing: a stranger to it waits its turn", asyn
   expect(owner(home).label).toBe("other");
   put(home, "other.go");
   expect([await p.exited, await other.exited]).toEqual([0, 0]);
-}, 30_000);
+}, 60_000);
 
 test("its run dead, what it left behind waits like any other", async () => {
   const home = dir();
@@ -161,7 +161,7 @@ test("its run dead, what it left behind waits like any other", async () => {
   expect(owner(home).label).toBe("left");
   put(home, "left.go");
   await there(home, "left.end");
-}, 30_000);
+}, 60_000);
 
 // (1 Jan 2027: 41 min of the Mac in four packets, each until its --max — the trees of the sessions were older than the fix)
 test("a tool of an older tree that waits for its own packet's lock: ended in seconds, said; another program's waiter is left alone", async () => {
@@ -209,7 +209,7 @@ test("a machine Sam reserves: nothing is sent to it", async () => {
   mkdirSync(join(home, ".kerr-lab"));
   writeFileSync(join(home, ".kerr-lab/politique.json"), JSON.stringify({ reserved: { "kerr-mini": { for: "a project" } } }));
   expect(await run(home, "--host", "kerr-mini", "--label", "a", "--", "true").exited).toBe(77);
-}, 20_000);
+}, 60_000);
 
 test("the copy other repositories call: made in one go, the one before kept, its commit said", async () => {
   const home = dir();

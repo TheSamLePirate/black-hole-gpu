@@ -19,7 +19,7 @@ import { startRooms, until } from "./room-world";
 // room server: its type, its AI wingmen, the mission we lead, what the others do in it — before 29 Dec 2026 all read on the page's controller, which
 // shows the one followed —; a debrief come before, during or after, put away over his view, given back at our return, never twice.
 
-setDefaultTimeout(230_000);
+setDefaultTimeout(240_000);
 const DEPTH = Number(process.env.EXPLORE_DEPTH ?? 3);
 const { url, stop } = startRooms("heldtold");
 afterAll(async () => {

@@ -406,6 +406,22 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 17:20 UTC — La CI partage ses tests d'après les durées de son dernier passage vert (lot CI1 ; outillage, §15)
+
+- Contribution à la destination : la preuve et la mise en ligne arrivent plus tôt. Aucun effet sur le jeu.
+- Réalisé (`scripts/test-parts.ts`, `pages.yml`, `proofs.yml`) :
+  - un explorateur sans durée connue compte pour la médiane des explorateurs et tourne seul ; 20 sur 52 comptaient une demi-seconde, l'un en prend 212 ;
+  - chaque passage vert laisse ses durées (processus entier, imports compris) dans le cache de la CI ; un seul travail les lit et donne le même texte aux huit machines ;
+  - après les tests, les rapports sont comparés à la liste des fichiers : un fichier joué nulle part, ou deux fois, rend le contrôle rouge sans retenir le site ;
+  - table du dépôt relue sur les passages 53140966703 et 53140966794.
+  - dix-neuf fichiers de test dont la limite était sous quatre fois leur plus long test voient leur limite relevée (`test-limits --write`).
+- Preuves : tests unitaires, fichier perdu et fichier joué deux fois injectés ; comparaison exacte sur les rapports archivés des preuves (52 fichiers, chacun chez une machine).
+- Simulé, pas mesuré, sur les rapports de quatre passages, chaque prévision faite avec les seuls passages d'avant : machine la plus lente du site 13,5 → 11,2 min et 8,0 → 5,7 min ;
+  des preuves 15,1 → 11,0 et 14,0 → 9,6 min. Presque tout vient des explorateurs inconnus enfin comptés. Démarrage d'un processus compté 3 s, des deux côtés.
+- Limites : le gain réel se lira sur 20 publications, retour à l'ancien partage s'il est sous une minute. Le cache et le nouveau travail `learn` n'ont encore tourné sur aucun passage.
+- Vu au passage : GitHub accorde 20 travaux à la fois, le banc de mutation en prend 10 pendant plus de trois heures. Quatre publications de ces heures-là : le dernier test a attendu 102 s (médiane), contre 8 s pour les 54 autres.
+- Suite : lire la première publication, puis le gain sur vingt.
+
 ### 2027-01-01 17:30 UTC — Mann : de vraies crevasses, et le même sol dessiné que touché (§7, §19 ; `feat/mann-crevasses`)
 
 - Contribution à la destination : un sol dessiné, tracé et touché par une même formule, à 2 cm près ; un contenu choisi par Sam (version 4).

@@ -16,7 +16,7 @@ import { flight, resetFlights, touchdown } from "./helpers/flight";
 // The Shuttle's whole mission (docs/PLAN-NAVETTE-HELICOPTERES.md N15) — one flight, on the real controller, its own engines and what its tanks hold:
 // the pad, the wait for the window to the station, the climb into its plane, the orbit round, the rendezvous, the docking; then undocked,
 // the bay shut, the deorbit, the entry, Kennedy's or Edwards' runway. No page, no engine.
-setDefaultTimeout(840_000);
+setDefaultTimeout(960_000);
 afterAll(resetFlights);
 
 const normal = (X: Vec3, V: Vec3, t: number) => {

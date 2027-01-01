@@ -22,7 +22,7 @@ import { type NetSessionT, page, pilotSession, startRooms, until } from "./room-
 // leaves; we leave — in every order up to the depth —, judged after a moment flown by src/verify/roomheli-invariants.ts RHELI-1…7. Then the
 // witnesses.
 
-setDefaultTimeout(600_000);
+setDefaultTimeout(660_000);
 const DEPTH = Number(process.env.EXPLORE_DEPTH ?? 2);
 const { url, stop } = startRooms("heli");
 afterAll(async () => {

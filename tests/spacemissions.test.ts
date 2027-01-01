@@ -223,7 +223,7 @@ test("another craft taken: the mission stopped, said by its name, not failed —
       resetFlights();
     }
   }
-}, 60_000);
+}, 120_000);
 
 test("the slingshot: flown with either engine, cold — inside 8 M, thrown out past 40 M; at rest there, the crew's engine falls in", async () => {
   // (before 29 Dec 2026 the Endurance began at rest 40 M from the hole and its scene set the crew's 2 g engine: whatever was done it fell
@@ -440,4 +440,4 @@ test("the wormhole, as its brief says: the target held, full throttle, the time 
   } finally {
     resetFlights();
   }
-}, 60_000);
+}, 120_000);

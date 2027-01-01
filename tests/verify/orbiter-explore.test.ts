@@ -16,7 +16,7 @@ import { explore, type ExploreAction } from "./explorer";
 // the navigation, the radios, the payload, the helium and the pyrotechnics (N30, N31) in an alphabet of their own. Then its witnesses: each
 // invariant sees the defect injected for it.
 
-setDefaultTimeout(1_320_000);
+setDefaultTimeout(1_380_000);
 const DEPTH = Number(process.env.ORBITER_DEPTH ?? 3);
 afterAll(resetFlights);
 

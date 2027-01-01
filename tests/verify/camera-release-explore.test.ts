@@ -25,7 +25,7 @@ import { EDWARDS, loadEdwardsData, teardownWorld, WORLDS } from "./flight-world"
 //             rest; asked again while out, the same spectator;
 //   SPEC-OUT  back: no spectator, no glide, the ship's view carried from where the spectator was (a blend, not a cut).
 
-setDefaultTimeout(300_000);
+setDefaultTimeout(360_000);
 const DEPTH = Number(process.env.EXPLORE_DEPTH ?? 3);
 
 interface W extends Run {

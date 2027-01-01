@@ -14,7 +14,7 @@ import { shuttleByHubble } from "./helpers/hubble";
 
 // The Shuttle flown whole by itself from one choice (docs/PLAN-NAVETTE-HELICOPTERES.md N35, controller/shuttleauto.ts): Hubble taken, let go, left
 // behind before the way home; what it refuses, what lets it go. (From the pad to the station and home: tests/shuttle-mission.test.ts.)
-setDefaultTimeout(1_020_000);
+setDefaultTimeout(1_080_000);
 afterEach(() => {
   resetFlights();
   fleetStart(0, "ranger");

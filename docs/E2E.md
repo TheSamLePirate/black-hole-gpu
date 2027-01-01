@@ -883,10 +883,16 @@ already going (they end on their own; their logs stay in `remote-results/dash/`)
   least, then ends it with all it started, keeps what it had said and fails with « hung » and the file's name. Each run is also said as it
   starts (`▶`), so a job cancelled halfway tells what was running. A new file that takes over 15 min needs its time read (`--learn`).
 - **The CI runs the unit suite on eight machines** (27 Dec 2026, the job « tests » of `pages.yml`): `bun scripts/test-parts.ts k/8`
-  deals the files by their time (`docs/progress/verification/test-times.json`; a file not in it counts half a second, so a new
-  test needs nothing). On one machine, 173 min of tests took 56 min before each deployment; on eight, 14 min for the slowest
+  deals the files by their time (`docs/progress/verification/test-times.json`; a file not in it counts half a second, a new explorer
+  the median of the explorers and runs alone, so a new test needs nothing). On one machine, 173 min of tests took 56 min before each deployment; on eight, 14 min for the slowest
   (run 52148266666, 17 min from the push to the site). When the parts drift apart, read the times again: `bun scripts/test-parts.ts
   --learn` fetches main's last green runs by itself (the push's hook asks for it past ten days).
+- **The CI deals by the times of its own last green run** (1 Jan 2027): the job `learn` of `pages.yml` and of `proofs.yml` keeps what each
+  file's process took, imports included, in the actions' cache (`test-times-…`). One job reads that cache and hands the same text to
+  every machine (`TEST_TIMES_JSON`) — two machines with two tables would lose a file and run another twice. No cache, or one that cannot
+  be read: the committed table, for all. `learn` also reads the machines' reports against the files dealt (`--seen`): a file that no machine
+  ran, or that two ran, makes it red, the site not held for it. To go back to the committed table alone: delete the caches `test-times-…`
+  and remove `TEST_TIMES_JSON` from the two workflows.
 - **On each machine the longest files start first** (28 Dec 2026), as many at a time as it has cores, each in its own process; the short
   ones go by batches. Bun's own `--parallel` starts them by name: `verify/shuttle-…` began last and ended alone. The files of `APART`
   are cut by test: each long test in its run, then all those no other run names — a test added or renamed is never lost. Before a file

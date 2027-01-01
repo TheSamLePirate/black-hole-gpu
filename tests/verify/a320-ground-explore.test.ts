@@ -198,7 +198,7 @@ describe("the A320 on the ground, explored on the real controller (V6)", () => {
     } finally {
       s.teardown();
     }
-  }, 180_000);
+  }, 300_000);
 
   test("positive witness: the idle braking lost with the autobrake armed is caught (GRD-6)", () => {
     const run = (broken: boolean) => {
@@ -217,7 +217,7 @@ describe("the A320 on the ground, explored on the real controller (V6)", () => {
     };
     expect(run(false)).toEqual([]);
     expect(run(true)).toEqual(["GRD-6:IDLE-BRAKES"]);
-  }, 60_000);
+  }, 300_000);
 
   test("positive witness: the tug's stop taken out of clearAircraftModes is caught (GRD-1)", () => {
     // (the defect V6 found: the push kept on across a turn on the F-35)
@@ -242,5 +242,5 @@ describe("the A320 on the ground, explored on the real controller (V6)", () => {
     } finally {
       s.teardown();
     }
-  }, 180_000);
+  }, 300_000);
 });

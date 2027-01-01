@@ -224,7 +224,7 @@ risque : [la quarantaine peut cacher un vrai défaut](https://testing.googleblog
 | **CI2** | `main` protégée, PR fusionnée seule si elle est verte ; pas de second passage si le contenu est identique. Aujourd'hui, aucune règle sur `main` et la fusion automatique est désactivée (lu par Codex) |
 | **CI3** | une preuve commune à Pages et Proofs : sur `38214683e`, les mêmes 396 cas ont tourné deux fois |
 | **CI4** | la liste exacte de ce que le site publie, guides et images compris, avant d'éviter une mise en ligne. `version.json` et `sw.js` portent le commit : une mise en ligne évitée garde celui qui est vraiment servi |
-| **CI5** | mutation : domaines changés chaque jour, totalité chaque semaine, planchers gardés |
+| **CI5** | mutation : domaines changés chaque jour, totalité chaque semaine, planchers gardés. Elle prend 10 des 20 travaux que GitHub accorde à la fois, plus de trois heures par jour, et retarde alors le dernier test d'une mise en ligne de 102 s (médiane, 4 publications ; 8 s pour les 54 autres) |
 | **DOC1** | journal, registre et catalogue en fiches ; les vues actuelles sont générées |
 
 **Ordre** : OR0 et CI1 d'abord, puis OR1, OR2, OR3. CI2 et CI5 peuvent avancer à côté. OR4 attend les reçus : sans heure de demande fiable, on ne sait pas comparer deux files. Ensuite OR5

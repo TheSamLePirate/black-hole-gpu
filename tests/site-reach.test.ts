@@ -36,7 +36,7 @@ test("without air, the reach announced is the one flown: on the site from its ed
   for (const v of ["ranger", "lander"] as const) expect(landedAside(v, BRAKING_REACH / 1e3)).toBeLessThan(0.05);
   // (the witness: the 150 km the computer used to call « in reach »)
   expect(landedAside("lander", 100)).toBeGreaterThan(30);
-}, 90_000);
+}, 120_000);
 
 type Shown = Parameters<typeof shownHeight>[0];
 const over = (vessel: string, altKm: number, alt: number | null) =>

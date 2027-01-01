@@ -489,7 +489,7 @@ describe("the refuelling's law, each step judged (AARL-5…15)", () => {
     expect(commandFaults((o = {}, n) => ask(o.pod ? { ...o, pod: [-o.pod[0], o.pod[1]] } : o, n)).join()).toMatch(
       /going right, not followed/,
     );
-  }, 120_000);
+  }, 180_000);
 
   test("the tanker lost, another craft taken: over at once", () => {
     for (const end of ["lost", "craft"] as const) {

@@ -206,7 +206,7 @@ describe("the panel on the real controller", () => {
     run.c.padControls.panel = null;
     run.c.padControls.read();
     expect(right).toBeGreaterThan(8);
-  }, 30_000);
+  }, 60_000);
 
   test("everything a contact asks of a tool is a tool the game has, its arguments taken", () => {
     const tools = gameTools({ log: () => [] } as unknown as GameHost);
