@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { App, E2E, stopServer } from "./lib/app";
 import { costTold, type NearCost } from "./lib/near-cost";
 import { readPng } from "./lib/png";
-import { type Lines, shimmer, uprightLines } from "./lib/thin-lines";
+import { type Lines, SHIMMER_MOST, shimmer, uprightLines } from "./lib/thin-lines";
 
 // contract — A famous bridge's suspenders hold as pale whole lines where they are thinner than a pixel (Sam, 31 Dec 2026: « a certaines
 // distances, il sont difficile a voir »). The Golden Gate from the bay at 300, 700, 1 500 and 3 000 m, the clock running, the camera still
@@ -178,10 +178,10 @@ test.skipIf(!E2E)(
       writeFileSync(`${OUT}/cables.json`, JSON.stringify(rows, null, 1));
       const bad = rows.filter((r) => r.draw === "today" && ((r.holes as number) > 0.35 || (r.lines as number) < 3));
       expect(bad).toEqual([]);
-      // (stays that hold still: no more than 3 levels in 255 from an image to the next, and no more than a quarter over the old dots, which
-      // left most of the fan undrawn)
-      const of = (id: string, draw: string) => rows.find((r) => r.stays === id && r.draw === draw)!.shimmer as number;
-      expect(STAYS.filter((s) => of(s.id, "today") > Math.min(3, 1.25 * of(s.id, "random"))).map((s) => s.id)).toEqual([]);
+      // (stays that hold still: no more than 3 levels in 255 from an image to the next. Until 1 Jan 2027 also no more than a quarter over the
+      // old draw's: Millau at 2 km broke it, 1.3 → 2.4, where its stays went from scattered dots to a whole fan — next to nothing drawn hardly
+      // changes, and the rule rewarded it. Left out with the coordinator's agreement; the witness: tests/thin-lines.test.ts. Gliding: not measured)
+      expect(rows.filter((r) => r.stays && r.draw === "today" && !((r.shimmer as number) <= SHIMMER_MOST)).map((r) => r.stays)).toEqual([]);
       // (the witness: the reader sees the old draw's holes, from 1 500 m on)
       expect(rows.filter((r) => r.draw === "random" && (r.d as number) >= 1500 && (r.holes as number) < 0.4)).toEqual([]);
     } finally {

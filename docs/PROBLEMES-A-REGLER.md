@@ -117,7 +117,9 @@ Les vues du film sont dans `scripts/media/golden-gate.ts` de cette branche. Imag
 - **Cause la plus probable** (`scenery-raster.ts`, `STRUCT_CABLE`) : les pixels d'un câble plus fin qu'un pixel étaient gardés au hasard ; les trous, plus longs que les 3 × 3 pixels où le lissage prend ses bornes, lui faisaient effacer le trait. **Remède** : un pixel sur trois, chacun à son tour, et un tiers au moins jusqu'à 4 km (de moins en moins jusqu'à 8), pour les câbles des ponts seuls. Au Golden Gate, une suspente a la largeur de deux câbles (deux par point : calculé, pas lu).
 - **Mesuré** sur kerr-mini (e2e `bridge-cables`, [suspentes](progress/bridge-cables/avant-apres-2026-12-31.jpg), [haubans](progress/bridge-cables/haubans-avant-apres-2026-12-31.jpg)) : à 1,5 km, la part manquante d'une suspente passe de 68 à 32 %. Accord de Sam sur l'aspect : « ok pour les ponts ».
 - **Coût** : aucun surcoût vu sur M1 Max (sans pont, quatre passages alternés contre l'ancien code) ; variation d'un lancement à l'autre de plus de 1 ms ; kerr-mini non mesuré sans pont. Avec un pont en vue, +0,20 et +0,26 ms sur kerr-mini.
-- **Reste, un quadrillage** au pont de Normandie : léger là où les deux nappes de haubans se croisent, près du pylône, et devant la colline sombre à 2 km. À cette distance, caméra fixe, un pixel de l'éventail varie de 2,7 niveaux sur 255 d'une image à l'autre, contre 2,3 avant ; de près, 1,4 contre 2,7. **Scintillement en mouvement non mesuré.**
+- **Reste, un quadrillage** au pont de Normandie : léger là où les deux nappes de haubans se croisent, près du pylône, et devant la colline sombre à 2 km. À cette distance, caméra fixe, un pixel de l'éventail varie de 2,7 niveaux sur 255 d'une image à l'autre, contre 2,3 avant ; de près, 1,4 contre 2,7. **Scintillement en mouvement : non mesuré.**
+- **Millau revu** le 1er janvier 2027 sur M1 Max ([planche](progress/bridge-cables/millau-avant-apres-2027-01-01.jpg)) : à 2 km, les haubans passent de points épars à un éventail complet, fixe et en mouvement ; un pixel y varie de 2,4 niveaux sur 255, caméra fixe, contre 1,3 avant. Les autres vues varient moins qu'avant sur ce Mac : Normandie 3,8 → 2,1 de près et 3,1 → 2,0 à 2 km, Tancarville 1,4 → 1,3, Millau de près 1,4 → 1,3.
+  **La règle de l'e2e a changé ce jour-là**, avec l'accord de la coordination : 3 niveaux au plus, sans plus comparer à l'ancien tirage, qui varie peu parce qu'il ne dessine presque rien. Scintillement en mouvement : non mesuré.
 - **Reste, des tirets sombres** le long du câble principal du Golden Gate, à 1,5 km : ombrer « rond » à partir de deux pixels au lieu d'un n'a pas suffi. Supposition : la normale lue sur l'autre câble principal, 27 m derrière.
 
 ### ~~Des façades de bâtiment sur les tours des ponts célèbres~~ réglé sur `fix/tours-ponts` (31 déc.)
@@ -2513,7 +2515,7 @@ tout du long. Elle cache presque le jet tant qu'il est loin. Rien de tel aux run
 
 ## Millau et le pont de Normandie : les haubans en pointillés, un nuage de points au lieu de câbles (relevé le 2 décembre 2026, e2e `promo-bridges` run 3, ce Mac)
 
-**31 décembre 2026** : réglé en jeu à Normandie (« Les suspentes et les haubans absents ou en pointillés de loin », plus haut). Millau et le film image par image n'ont pas été revus.
+**31 décembre 2026** : réglé en jeu à Normandie et à Millau (« Les suspentes et les haubans absents ou en pointillés de loin », plus haut). Le film image par image n'a pas été revu.
 
 ![Haubans en pointillés](progress/videos-promo/pv4-haubans-pointilles.jpg)
 

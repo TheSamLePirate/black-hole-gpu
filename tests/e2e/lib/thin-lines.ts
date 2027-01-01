@@ -53,6 +53,9 @@ export function uprightLines(p: Pixels, w: { x0: number; x1: number; y0: number;
   return { count: at.length, contrast: contrast / k, holes: at.length ? holes / k : 1 };
 }
 
+/** the most a still fan of stays may shimmer (shimmer() below), levels in 255 */
+export const SHIMMER_MOST = 3;
+
 /** How much a still view's pixels change from one image to the next [0–255]: the mean of each pixel's spread (its green) over the images, in a
  *  window given as shares of the image */
 export function shimmer(images: Pixels[], w: { x0: number; x1: number; y0: number; y1: number }): number {
