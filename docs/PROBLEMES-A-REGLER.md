@@ -120,6 +120,27 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   ([Cervin avant et après](progress/zoom-relief/cervin-avant-apres.jpg), [Teton et Yosemite](progress/zoom-relief/autres-reliefs.jpg)). Coût sous le bruit (M1 Max ; **rien de mesuré sur kerr-mini**), rien de
   créé sans zoom ; gardé par `tests/terrain-zoom.test.ts` et l'e2e `terrain-zoom`. Le traceur ne la lit pas : une image tracée garde les grands segments.
 
+### Des bâtiments lointains flottent ou sont sous le sol : causes trouvées, pas corrigé (1er janvier 2027)
+
+Question de Sam : « ça peut aussi toucher les buildings qui flottent si ils ont été placés avant le raffinage du relief ? Je crois avoir déjà vu ça ». **Oui.**
+[Planche](progress/cadrages/batiments-flottants.jpg) (M1 Max, tuiles du disque) : le pied calculé tombe sur les maisons dessinées, ce qui prouve le comptage.
+
+| Bâtiments | Posés sur | Compté (pied contre sol dessiné à cette distance) |
+|---|---|---|
+| Lointains, hors IGN (Overture), toute distance au-delà d'environ 2 km | un plan par carré de 900 m, calculé une fois (`building-far.ts groundPlane`, `r.plane ??=`) | Zermatt, 10 342 : 37 % en l'air de plus de 5 m, 52 % à plus de 5 m **sous le sol, donc invisibles** |
+| Lointains, IGN | l'altitude donnée par la source | Chamonix, plus de 2 m en l'air : 0,6 % avant 3 km, 1,4 % avant 4,9, 7,8 % avant 10, 17,7 % au-delà |
+| Proches (jusqu'à 2 km) | le relevé fin, au plus bas de cinq points (`near-meshes.ts`) ; reposés si le relief s'affine, à moins de 500 m de l'œil seulement | trop peu dans ces deux vues (20 à 28) pour conclure |
+
+- **Deux causes, séparées** : le plan figé à l'arrivée (refait avec le relief arrivé depuis : 22 % en l'air au lieu de 37 %, mais 64 % sous le sol), et surtout le plan lui-même, faux dès
+  qu'un versant n'est pas plat sur 900 m. Pour l'IGN, c'est le sol dessiné qui devient grossier : un point tous les 153 m après 4,9 km.
+- **La grille de zoom n'abîme rien** : sous elle, 2 471 bâtiments de l'IGN passent de 12,1 à 3,2 % en l'air de plus de 2 m, et de 12,9 à 1,8 % enterrés de plus de 5 m. Ceux posés sur un plan ne
+  changent pas.
+- **Autres objets, lus dans le code, pas comptés** : lampadaires lointains, sol pris tous les 110 m environ dans le même carré (`street-far.ts liftOver`), jusqu'à 12 km, même risque en moins
+  fort ; clôtures et haies, à moins de 1,3 km, peu exposées ; pylônes, pas regardés. Les petits refuges du Fuji (`FUJI-REFUGES-FLOTTANTS`) sont sans doute ce défaut.
+- **Piste, peu coûteuse** : à l'arrivée d'un carré sans altitude, lire le sol sous chaque bâtiment (processeur, étalé comme le font déjà les maillages proches) et l'écrire dans la place que les
+  bâtiments de l'IGN occupent déjà ; le refaire quand le relief s'affine. Aucun changement au programme graphique ni à la mémoire. Coût processeur à mesurer. Les bâtiments de l'IGN après
+  4,9 km demandent, eux, l'écart au sol dessiné, comme les arbres ci-dessous.
+
 ### Des arbres lointains flottent au bord des falaises et des crêtes : cause trouvée, pas corrigé (1er janvier 2027)
 
 - **Vu** : Étretat à 1,5 km, trois arbres en plein ciel ; Yosemite, crêtes du fond ([planche](progress/cadrages/arbres-flottants.jpg)). Même famille, plus bas dans ce registre :
