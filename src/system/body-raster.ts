@@ -76,6 +76,9 @@ export function bodyReliefLibrary(trace: string): string {
   const declarations = new Map<string, string>();
   for (const [line, name] of trace.matchAll(/^(?:const|override)\s+(\w+)\b[^;]*;/gm)) declarations.set(name!, line!);
   for (const [line, name] of trace.matchAll(/^var<private>\s+(\w+)\b[^;]*;/gm)) declarations.set(name!, line!);
+  // (and the structures they name, the tracer's Params apart: one left out — Mann's crevasses', 1 Jan 2027 — and the module does not
+  // compile; every world's ground then falls back to the march, without Mann's frozen clouds)
+  for (const [line, name] of trace.matchAll(/^struct\s+(\w+)\s*\{[^}]*\};?/gm)) if (name !== "Params") declarations.set(name!, line!);
   let source = [...selected.values()].join("\n");
   const kept = new Map<string, string>();
   for (let grew = true; grew; ) {

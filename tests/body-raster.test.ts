@@ -23,6 +23,18 @@ test("the vertex shader's library takes the relief and what it calls, with the c
   expect(src).toContain("var hdRelief: texture_2d<f32>");
 });
 
+test("its module is whole: every structure, function and global its code names is in it", () => {
+  const src = bodyRasterShader(traceWGSL).replace(/\/\/.*$/gm, "");
+  const BUILT_IN =
+    /^(?:if|for|while|switch|return|fn|select|min|max|abs|clamp|mix|floor|ceil|round|trunc|fract|sign|sqrt|exp|exp2|log|log2|pow|sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|dot|cross|length|distance|normalize|reflect|smoothstep|step|saturate|fma|all|any|transpose|determinant|countOneBits|firstLeadingBit|firstTrailingBit|reverseBits|extractBits|insertBits|bitcast|arrayLength|textureLoad|textureSample|textureSampleLevel|textureDimensions|textureNumLayers|textureNumLevels|unpack\w+|pack\w+|vec[234][fuih]?|mat\dx\d[fh]?|f32|u32|i32|bool|array|group|binding|location|builtin|interpolate|workgroup_size|override|var|ptr|degrees|radians|inverseSqrt|modf|frexp|ldexp|dpdx|dpdy|fwidth|discard|loop|let|const|else|textureGather|textureSampleGrad|textureStore|isNan|isInf|size|align)$/;
+  const made = new Set([...src.matchAll(/^(?:@[^\n]*\s)?(?:fn|struct)\s+(\w+)/gm), ...src.matchAll(/\bfn\s+(\w+)/g)].map((m) => m[1]!));
+  const called = new Set([...src.matchAll(/\b([A-Za-z_]\w*)\s*\(/g)].map((m) => m[1]!));
+  expect([...called].filter((c) => !made.has(c) && !BUILT_IN.test(c))).toEqual([]);
+  // (and what a function gives back)
+  const given = new Set([...src.matchAll(/->\s*([A-Z]\w*)/g)].map((m) => m[1]!));
+  expect([...given].filter((g) => !made.has(g))).toEqual([]);
+});
+
 test("the grid: the finest level whole, the coarser ones rings about the finer one's square", () => {
   const m = bodyGridMesh();
   const cells = (BODY_GRID_N - 1) ** 2;
