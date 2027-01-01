@@ -59,12 +59,16 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Vu** le 1er janv. 2027 (MacBook, [Cervin à 9 km, champ de 9°](progress/cadrages/essai-2-cervin.jpg)) : la silhouette est en segments de 60 à 80 pixels, très visibles en contre-jour.
 - **Cause** (lue dans le code et calculée) : le sol est dessiné sur des grilles fixes autour de la caméra (`terrain-cache-layout.ts` : 9,6, 38, 153, 611 m entre deux points),
   choisies par la distance seule. Au-delà de 3 à 5 km, un point tous les 153 m, quelle que soit la focale. La donnée n'est pas en cause : au sommet, le relevé suisse était en
-  cache jusqu'au niveau 16. **Ouvert.** Piste : poser la grille fine là où l'on regarde quand le champ est étroit. Coût non étudié.
+  cache jusqu'au niveau 16. **Ouvert.** Piste : un anneau de plus, la grille à 38 m posée là où l'on regarde quand le champ est étroit (sous 15° environ), rien sinon.
+  Coût estimé, pas mesuré : 66 049 points à cuire quand le regard change de lieu (264 Ko), 131 072 triangles de plus à dessiner avant le tri par l'image. Travail moyen : la
+  fenêtre, le raccord avec l'anneau d'à côté, et le traceur qui lit les mêmes tables.
 
 ### Le rectangle « France » de l'IGN couvre Zermatt
 
 - **Vu** le 1er janv. 2027 (MacBook) : deux images du Cervin, en Suisse, ont demandé environ 315 fichiers à l'IGN, dont 306 réponses vides (404) ; aucun refus 429.
-- **Cause** (supposée) : les demandes suivent le rectangle du pays, pas sa frontière. Peu de données reçues, mais des demandes pour rien. **Ouvert.** Pour une image : `earthRefuse: ["data.geopf.fr"]`.
+- **Cause** : toutes les réponses vides sont des tuiles de bâtiments et de routes (BD TOPO, niveau 15), pas le relief ; lu dans les fichiers gardés. Supposé : elles sont demandées
+  d'après un rectangle, sans regarder la frontière. **Ouvert.** Piste : la frontière déjà connue du jeu pour chaque source, demandée aussi pour ces tuiles ; ou, à une première
+  réponse vide d'un niveau plus large, ne plus demander ses enfants. Coût estimé : petit travail, aucun coût par image. Pour une image : `earthRefuse: ["data.geopf.fr"]`.
 
 ### Miller : la vue de la mer peu profonde est pâle
 
