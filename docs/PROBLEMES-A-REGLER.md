@@ -9,10 +9,14 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **En attendant** : lancer l'e2e dans `lab-run`, avec `KERR_CHROME_LOCK=0` pour lui seul ; le délai ne court alors qu'une fois la place obtenue. **Piste** : prendre le verrou avant le test, ou ne pas compter l'attente. **Corrigé par le lot OR0** : le verrou est pris avant le premier test (`tests/e2e/lib/live-preload.ts`), le cas et son contraire dans `tests/lab-run.test.ts` ; vu sur un vrai e2e (`pause`, 9 min d'attente, vert). **Reste** : la durée écrite au journal des verdicts compte l'attente ; à séparer avec les reçus (lot OR1).
 - **Voisin, corrigé par la session Cartes** (`562eba058`, `feat/cadrages`, en ligne avec son prochain envoi) : un e2e lancé dans `lab-run` attendait le verrou tenu par son propre parent.
 
-## Étretat : des falaises vertes, à revoir avec l'IGN permis (1er janvier 2027, M1 Max)
+## ~~Étretat : des falaises vertes~~, pas un défaut du jeu : l'IGN était refusé (1er janvier 2027, M1 Max)
+
+- **Tranché** le 1er janv. 2027 : la même vue avec l'IGN montre des falaises à pic et leur craie ([sans, avec](progress/cadrages/etretat-sans-avec-ign.jpg)). Une vue
+  côtière prise avec `data.geopf.fr` refusé ne juge donc ni les couleurs ni la forme. Reste, avec l'IGN : des pans sombres, étirés du haut vers le bas (la photo prise
+  d'en haut ne voit pas la paroi ; déduit, pas cherché).
 
 - **Vu** sur `f56397db3` : depuis la mer (49,7125 N, 0,1905 E, 60 m), les falaises sont vertes au lieu de blanches. La vue refusait `data.geopf.fr` : la photo
-  aérienne manquait peut-être, et elle ne prouve donc rien. **À faire** : la même vue avec l'IGN permis.
+  aérienne manquait peut-être.
 
 ## Des mesures de coût lues sur la somme des passes (1er janvier 2027, M1 Max)
 
@@ -116,13 +120,31 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   ([Cervin avant et après](progress/zoom-relief/cervin-avant-apres.jpg), [Teton et Yosemite](progress/zoom-relief/autres-reliefs.jpg)). Coût sous le bruit (M1 Max ; **rien de mesuré sur kerr-mini**), rien de
   créé sans zoom ; gardé par `tests/terrain-zoom.test.ts` et l'e2e `terrain-zoom`. Le traceur ne la lit pas : une image tracée garde les grands segments.
 
-### Yosemite au zoom : des arbres semblent flotter devant les parois sombres
+### Des arbres lointains flottent au bord des falaises et des crêtes : cause trouvée, pas corrigé (1er janvier 2027)
+
+- **Vu** : Étretat à 1,5 km, trois arbres en plein ciel ; Yosemite, crêtes du fond ([planche](progress/cadrages/arbres-flottants.jpg)). Même famille, plus bas dans ce registre :
+  En-Vau, et la crête de Marin au Golden Gate.
+- **Cause, mesurée** : l'arbre garde la hauteur du relevé fin, le sol lointain est dessiné avec un point tous les 38 m, qui rabote l'arête. Sur 1,2 km de côté à Bridalveil
+  (37,7150 N, 119,6420 O), là où un arbre tient (pente sous 35°), le sol réel dépasse le sol dessiné à 38 m de plus de 5 m dans 5,5 % des endroits et de plus de 15 m dans 1,4 %
+  (190 m au pire) ; avec la grille à 9,6 m, de plus de 5 m dans 0,03 %. Calculé avec des triangles remplacés par une interpolation simple, pas lu sur la carte graphique.
+- **Pas corrigé** : il faut poser chaque arbre lointain sur le sol dessiné à sa distance, soit une lecture de hauteur de plus par arbre dans le programme qui les dessine, avec un
+  coût à mesurer. Ôter les arbres du bord serait gratuit mais viderait aussi les arêtes vues de près. **Piste** : la lecture seulement au-delà de 1,2 km, là où le sol passe à 38 m.
+
+### ~~Yosemite au zoom : des arbres semblent flotter devant les parois sombres~~ : les arbres isolés sont sur la pente
 
 - **Vu** le 1er janv. 2027 (MacBook, champ de 8°, parois à 3 km, [planche](progress/zoom-relief/autres-reliefs.jpg)) : quelques arbres isolés, éclairés, se détachent sur une
-  paroi à l'ombre. Les mêmes, aux mêmes endroits, sans la grille de zoom : elle n'en est pas la cause. **Ouvert**, cause non cherchée (arbres posés sur une pente raide, ou
-  arbres au soleil devant un sol à l'ombre).
+  paroi à l'ombre. Les mêmes, aux mêmes endroits, sans la grille de zoom : elle n'en est pas la cause.
+- **Regardé de près** le même jour (0,8 km) : ils sont aux mêmes places, sur la pente sombre derrière l'arête. Ceux qui flottent vraiment sont l'entrée ci-dessus.
 
-### Le rectangle « France » de l'IGN couvre Zermatt
+### ~~Le rectangle « France » de l'IGN couvre Zermatt~~ réglé le 1er janv. 2027 (`fix/petits-restes-cartes`)
+
+- **Réglé** : les tuiles de bâtiments et de routes (BD TOPO, niveau 15) ne sont plus demandées là où la France n'est jamais à moins d'une quinzaine de kilomètres
+  (`bdtopo.ts bdtopoNone` : les Alpes et le Pô à l'est de 7,4°, tout l'est de 8,5° au nord de la mer de Ligurie) ; le jeu y prend la suite comme après une réponse vide.
+- **Compté** dans la vraie page, tuiles du disque, caméra au-dessus de Zermatt : 2 402 demandes vides avant, 0 après ; même décor (624 bâtiments, 259 581 arbres). Chamonix : 181
+  tuiles de bâtiments avant et après. Sur les 157 352 réponses gardées au labo : 7 333 vides dans ces zones, aucune tuile perdue. Garde : `tests/bdtopo.test.ts` (Mont-Blanc,
+  frontières, Corse).
+- **Reste** : la Suisse à l'ouest de 7,4°, l'Italie proche, la Belgique, la Catalogne et l'Angleterre du Sud sont encore demandées pour rien. Un simple contour « hors de France » perdrait des
+  données : l'IGN a des bâtiments jusqu'à 3 km et des routes jusqu'à 11 km à l'intérieur de la Suisse.
 
 - **Vu** le 1er janv. 2027 (MacBook) : deux images du Cervin, en Suisse, ont demandé environ 315 fichiers à l'IGN, dont 306 réponses vides (404) ; aucun refus 429.
 - **Cause** : toutes les réponses vides sont des tuiles de bâtiments et de routes (BD TOPO, niveau 15), pas le relief ; lu dans les fichiers gardés. Supposé : elles sont demandées

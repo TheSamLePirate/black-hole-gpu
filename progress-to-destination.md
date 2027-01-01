@@ -406,6 +406,19 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-01 21:25 UTC — Trois restes du registre : Zermatt, Étretat, les arbres qui flottent (§7, §8 ; `fix/petits-restes-cartes`)
+
+- Contribution à la destination : moins de demandes inutiles au réseau près des frontières, et deux défauts jugés sur des faits au lieu de suppositions.
+- Réalisé : `bdtopo.ts bdtopoNone`, lu par les préparations des cellules, du décor et des zones hors ligne : les tuiles de bâtiments de l'IGN ne sont plus demandées là où la France
+  est loin.
+- Compté dans la vraie page, tuiles du disque (M1 Max) : au-dessus de Zermatt, 2 402 demandes vides avant, 0 après, même décor et
+  [même image](docs/progress/cadrages/zermatt-ign-avant-apres.jpg) ; Chamonix garde ses 181 tuiles. Gardes : `tests/bdtopo.test.ts`.
+- Étretat : pas un défaut, l'IGN était refusé dans la vue ([sans, avec](docs/progress/cadrages/etretat-sans-avec-ign.jpg)).
+- Arbres qui flottent au loin ([planche](docs/progress/cadrages/arbres-flottants.jpg)) : cause mesurée, le sol dessiné à 38 m rabote les arêtes sous des arbres posés sur le relevé fin.
+  Pas corrigé, le remède ajoute un calcul par arbre : au registre.
+- Limites : rien mesuré sur kerr-mini ; le temps gagné au chargement n'est pas mesuré ; la Suisse de l'ouest, la Belgique et la Catalogne sont encore demandées pour rien.
+- Suite : les images du sol au zoom (Z4, première moitié), accordées par Sam.
+
 ### 2027-01-01 18:25 UTC — Un relief fin là où l'on zoome, et le croissant sur le Cervin (§7, §8, §19 ; `feat/zoom-relief`)
 
 - Contribution à la destination : une focale longue montre le relief que la donnée contient, sans toucher au contact ni au coût de la vue normale.
