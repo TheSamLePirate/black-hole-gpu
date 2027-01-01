@@ -139,7 +139,13 @@ fn node(ij: vec2f, level: u32) -> Node {
   let n = node(vec2f(g.xy), level);
   let surf = u32(u.east.w);
   // (Mann's crevasses: where the node is, past its direction's rounding)
-  if (surf == 1u) { MANN_WIDE = 3.0; MANN_REST = ((u.ref0.xyz - n.q) + n.d) + u.rest0.xyz; }
+  // (and as wide and deep as the next level has them where it takes over, 32 of its cells out: a crevasse across the two had a step in it)
+  if (surf == 1u) {
+    let out = abs(vec2f(g.xy) - vec2f(GRID_MID));
+    MANN_WIDE = 3.0;
+    MANN_SOFT = u.level[level].w * clamp(max(out.x, out.y) / 32.0, 1.0, 2.0);
+    MANN_REST = ((u.ref0.xyz - n.q) + n.d) + u.rest0.xyz;
+  }
   var h = relief(surf, n.q, u.level[level].w, u.origin.w, P.time.x * P.near5.w);
   // (an airless world's boulders and cobbles — trace.wgsl airlessRocks —: the node on the sphere from the fine ground's anchor,
   // exact — the camera from the anchor, the reference from the camera, the node from the reference)

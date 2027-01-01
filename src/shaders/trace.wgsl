@@ -5272,7 +5272,7 @@ fn mannAt(q: vec3f, m: vec3i) -> MannAt {
 }
 fn mannCrevasse(q: vec3f, base: f32, foot: f32, mR: f32) -> f32 {
   MANN_GRAD = vec3f(0.0);
-  let glacier = smoothstep(0.5, 0.38, base) * (1.0 - smoothstep(2.5, 9.0, foot));
+  let glacier = smoothstep(0.5, 0.38, base) * (1.0 - smoothstep(2.5, 9.0, max(foot, MANN_SOFT)));
   if (glacier <= 0.0) { return 0.0; }
   let field = smoothstep(-0.05, 0.15, gnoise(q * 5200.0 + vec3f(8.0)));
   if (field <= 0.0) { return 0.0; }
