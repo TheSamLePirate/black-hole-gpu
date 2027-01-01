@@ -51,8 +51,9 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
 - **Cause** (confirmée par l'image le 31 déc. 2026 : sans les crevasses, toutes les lignes disparaissent, [avec et sans](progress/cadrages/mann-avec-sans-crevasses.jpg)) :
   ce sont les crevasses de Mann (`mannCrevasse`, `trace.wgsl` et `terrain.ts`), des fentes de 9 m de large en moyenne par le calcul (le code dit 4),
   tracées là où un bruit passe par zéro. Ces lieux sont des boucles fermées à écart constant, comme des courbes de niveau ; de vraies crevasses sont
-  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Ouvert** : Sam choisira sur image ; un essai de fentes parallèles
-  et courtes, jamais affiché, est sur la branche locale `essai/cadrages`.
+  des fentes presque parallèles, ouvertes aux deux bouts, en travers de l'écoulement. **Ouvert** : Sam choisit sur [quatre images](progress/cadrages/essai-2-mann.jpg)
+  (1er janv. 2027, MacBook) : aujourd'hui, sans crevasses, fentes parallèles nombreuses ou rares. Conseillé : rares. Défauts de l'essai, à régler s'il est retenu : des traits
+  en pointillé au loin et quelques points noirs ; coût non mesuré ; la version du processeur (`terrain.ts`, le sol senti) à écrire pareille. Branche locale `essai/cadrages`.
 
 ### À longue focale, un relief lointain est fait de grands segments droits
 
