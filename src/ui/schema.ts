@@ -6270,7 +6270,7 @@ export const PRESET_INFO: Record<string, { title?: string; description: string; 
   "Earth: crescent Moon at dusk over the Alps": {
     title: "Crescent over the Matterhorn",
     description:
-      "From the Riffelsee above Zermatt, 25 July 2039 at dusk: the Moon's crescent just over the Matterhorn's summit (a telephoto).",
+      "From the Riffelsee above Zermatt, 25 July 2039 at dusk: the Moon's crescent over the Matterhorn's summit, Saturn beside it (a telephoto).",
     icon: "☽",
     group: "earth",
   },

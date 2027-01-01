@@ -1682,7 +1682,7 @@ export const SCENES: Record<string, SceneDef> = {
     pose: { at: [-33.4253, -70.633], standM: 40, look: "moon", off: [0, -2.5] },
   },
   // the Riffelsee (Zermatt, 2 757 m) at dusk, 25 July 2039 at 22:09 there: the crescent, 20 % lit, 1.9° over the Matterhorn's summit
-  // (12.1° up, 7.9 km away), the Sun 9.6° down. By the game's own ephemeris, 2026 to 2080, one of the few evenings with the Moon there in a
+  // (12.1° up, 7.9 km away), Saturn 1.1° to the summit's left, the Sun 9.6° down. By the game's own ephemeris, 2026 to 2080, one of the few evenings with the Moon there in a
   // sky this dark; a thinner one (5 %, 27 February 2028) hardly showed (the Grand Col Ferret until 1 Jan 2027: no summit under the Moon)
   "Earth: crescent Moon at dusk over the Alps": {
     kind: "look",
