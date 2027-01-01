@@ -1731,6 +1731,8 @@ export class CameraController {
 
   /** the planet the ship flies in the frame of (landing.ts), and its state there */
   local: { F: PlanetFrame; L: LocalState; key?: string } | null = null;
+  /** a game just loaded: a craft at rest by the ground of one of Gargantua's worlds is put on it (landing.ts seatAtRest), once */
+  seatLoaded = false;
 
   /**
    * The camera without the ship, near the worlds (settings.rotation): around a planet or a moon (drag:

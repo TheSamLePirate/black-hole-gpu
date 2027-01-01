@@ -1184,6 +1184,8 @@ export class GameTools {
     // (on the water as it was: the water it had taken, its way; a save from before 30 Dec 2026 — the sea was hard ground then —: put on it, whole)
     const down = save.ship.landed;
     c.setOurLanded(down ? { body: down.body, q: down.q, sea: floatOf(down.sea) } : null);
+    // (by Gargantua a save does not say the craft was down: at rest by the ground it is put on it, as the ground is now)
+    c.seatLoaded = !down;
     // (the craft as saved — its fuel, gear, flaps, brakes, engine, holds; the spacecraft's systems —, after the new
     // flight and the placing that reset them; a save without it — before 13 Nov 2026 —: as before, tanks full)
     if (save.craft) restoreCraft(c, save.craft);
