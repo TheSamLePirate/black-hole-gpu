@@ -77,6 +77,17 @@ export interface UnderWaveAt {
   eye: Vec3;
 }
 
+/** how far under the camera the rising water is when the pass is made ready [m]: ten seconds ahead, it rises by 11 m each at most */
+export const WAVE_SOON_M = 120;
+/** Whether a giant wave rises to the camera on Miller: its pass compiled now, not once the lens is cut — its first frames were drawn without. */
+export function waveComing(near: Pick<LocalPatch, "centre" | "axes">, mR: number, tSec: number): boolean {
+  const eye = near.axes.map((a) => -dot(near.centre, a) * mR) as Vec3;
+  const r = Math.hypot(...eye);
+  if (!(r - mR < 1400)) return false;
+  const h = millerWaves([eye[0] / r, eye[1] / r, eye[2] / r], tSec, mR);
+  return h > SHALLOW_M && h - (r - mR) > -WAVE_SOON_M;
+}
+
 /** The water over the camera on Miller, null: none near it. `near` in units of its radius, `mR` metres each; `tSec` the waves' clock. */
 export function underWaveAt(near: Pick<LocalPatch, "centre" | "axes">, mR: number, tSec: number): UnderWaveAt | null {
   const eye = near.axes.map((a) => -dot(near.centre, a) * mR) as Vec3;

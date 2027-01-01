@@ -165,3 +165,16 @@ test("the eye gets used to the water: as bright as it wants it where there is li
   for (const c of usedTo([0, 0, 0], [1e-4, 1e-4, 1e-4], 0.6, 2.5)) expect(c).toBeLessThanOrEqual(16 * 2.2);
   expect(usedTo([0, 0, 0], [0, 0, 0], 0.6, 2.5)).toEqual([1, 1, 1]);
 });
+
+test("its pass is made ready seconds before the water is at the lens, and nowhere else", () => {
+  const first = (is: (s: number) => boolean) => {
+    for (let s = 0; s <= 140; s += 0.25) if (is(s)) return s;
+    return Number.NaN;
+  };
+  const ready = first((s) => waveComing(eyeAt(150), mR, T0 + s)),
+    under = first((s) => underWaveAt(eyeAt(150), mR, T0 + s) !== null);
+  expect(under - ready).toBeGreaterThan(8);
+  // (not for the knee-deep sea, nor from high over the tallest wave)
+  for (const h of [0.5, 150, 400]) expect(waveComing(eyeAt(h), mR, T0)).toBe(false);
+  expect(waveComing(eyeAt(5000), mR, T0 + 140)).toBe(false);
+});

@@ -142,7 +142,7 @@ import seafftWGSL from "./shaders/seafft.wgsl" with { type: "text" };
 import { FOAM_SIZES, type FoamFrame, SEA_TEXTURE_LIMIT, SeaFft } from "./sea/fft-gpu";
 import type { NearSeaQuality } from "./sea/near/frame";
 import { LAND_M } from "./sea/near-coast";
-import { UnderWave, underWaveAt, underWaveUniform } from "./sea/under-wave";
+import { UnderWave, underWaveAt, underWaveUniform, waveComing } from "./sea/under-wave";
 import { edmundsWorld, type SeaWorld } from "./sea/world";
 import { coastWater, inMediterranean, NearSeaLayer, type NearSeaView } from "./sea/near-sea";
 import { SEA_GRID, SEA_LEAF, SEA_MAX_NODES, SEA_RANGE, seaNodes } from "./sea/surface-nodes";
@@ -11572,10 +11572,13 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     if (!near || !cam || s.ship || this.lastBodies[near.index]?.id !== "miller") return;
     const probe = this.planetProbes.get("miller");
     const tSec = this.lastTime * 4.925490947e-6 * s.massSolar;
-    const w = probe && underWaveAt(near, near.radius * 1476.625 * s.massSolar, tSec);
-    if (!w) return;
-    this.underWave ??= new UnderWave(this.device);
-    this.underWave.prepare();
+    const mR = near.radius * 1476.625 * s.massSolar;
+    if (!this.underWave && waveComing(near, mR, tSec)) {
+      this.underWave = new UnderWave(this.device);
+      this.underWave.prepare();
+    }
+    const w = this.underWave && probe && underWaveAt(near, mR, tSec);
+    if (!w || !this.underWave) return;
     this.underWave.encode(
       enc,
       t.taau?.on ? [t.hdr, t.taau.out] : [t.hdr],
