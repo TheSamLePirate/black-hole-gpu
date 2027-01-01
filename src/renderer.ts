@@ -11566,6 +11566,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
 
   /** the view from under Miller's giant wave (sea/under-wave.ts); null: no wave has come near the camera */
   underWave: UnderWave | null = null;
+  /** (a measure's lever) not drawn */
+  underWaveOff = false;
   private encodeUnderWave(enc: GPUCommandEncoder, t: Target, s: Settings) {
     const near = this.lastNear,
       cam = this.lastCam;
@@ -11578,7 +11580,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       this.underWave.prepare();
     }
     const w = this.underWave && probe && underWaveAt(near, mR, tSec);
-    if (!w || !this.underWave) return;
+    if (!w || !this.underWave || this.underWaveOff) return;
     this.underWave.encode(
       enc,
       t.taau?.on ? [t.hdr, t.taau.out] : [t.hdr],
