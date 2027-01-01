@@ -11571,7 +11571,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private encodeUnderWave(enc: GPUCommandEncoder, t: Target, s: Settings) {
     const near = this.lastNear,
       cam = this.lastCam;
-    if (!near || !cam || s.ship || this.lastBodies[near.index]?.id !== "miller") return;
+    // (the free camera's alone: a craft's view and a walker's stay as they were — the one behind a walker goes under the wave's slope)
+    if (!near || !cam || s.ship || this.character?.active || this.lastBodies[near.index]?.id !== "miller") return;
     const probe = this.planetProbes.get("miller");
     const tSec = this.lastTime * 4.925490947e-6 * s.massSolar;
     const mR = near.radius * 1476.625 * s.massSolar;
