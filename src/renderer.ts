@@ -101,7 +101,16 @@ import {
   TERRAIN_CACHE_VEC4S,
   type TerrainWindow,
 } from "./system/terrain-cache-layout";
-import { TERRAIN_SUN_N, TerrainRaster, type TerrainRing } from "./system/terrain-raster";
+import {
+  NO_MOTION,
+  TERRAIN_RASTER_FORMAT,
+  TERRAIN_RASTER_ID_FORMAT,
+  TERRAIN_SUN_N,
+  TerrainRaster,
+  terrainRasterShader,
+  type TerrainRing,
+} from "./system/terrain-raster";
+import { TerrainZoom, windowHas, ZOOM_LEVEL, ZOOM_OVER, zoomAim, type ZoomDraw, zoomField, zoomRasterShader } from "./system/terrain-zoom";
 import {
   SCENERY_RASTER_LOD,
   SceneryRaster,
@@ -129,7 +138,7 @@ import { CLV_TEX_H, CLV_TEX_W } from "./system/cloud-light-layout";
 import type { MirageKind } from "./system/mirage";
 import { type MirageGuess, mirageFromWeather } from "./system/refraction-weather";
 import { CLOUD_SHADOW_BINDING, CLOUD_SHADOW_TEXTURE_LIMIT, CSM_HALF_M, CSM_N } from "./system/cloud-shadow";
-import { TERRAIN_RASTER_MAX_PIXELS, terrainFarFrame, terrainRasterFrame } from "./system/terrain-raster-frame";
+import { TERRAIN_RASTER_MAX_PIXELS, terrainFarFrame, terrainRasterEye, terrainRasterFrame } from "./system/terrain-raster-frame";
 import { BodyRaster, reliefMax } from "./system/body-raster";
 import type { HullAfloat } from "./controller/afloat";
 import type { NetWalkerHome } from "./controller/netcraft";
@@ -15312,7 +15321,113 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       rate: this.rasterRate,
       scenery: this.sceneryRaster?.stats() ?? null,
       ...this.terrainRaster?.stats(),
+      zoom: this.terrainZoomStats,
     };
+  }
+  /** the ground's zoom grid (terrain-zoom.ts), null: no zoom yet — nothing of it exists */
+  private terrainZoom: TerrainZoom | null = null;
+  /** (a measure's lever) the grid allowed: off, the ground under a narrow field as before it */
+  terrainZoomOn = true;
+  private zoomCalled = false;
+  private zoomDrawn: ZoomDraw | null = null;
+  get terrainZoomStats() {
+    const z = this.terrainZoom;
+    return z
+      ? {
+          ready: z.ready,
+          drawn: !!this.zoomDrawn,
+          window: z.place.window && { ...z.place.window },
+          aim: z.aim && { ...z.aim },
+          share: z.place.share,
+          gone: z.place.gone,
+          moves: z.place.moves,
+          bakes: z.bakes,
+          frames: z.frames,
+          indices: z.indexCount,
+          bytes: z.bytes,
+        }
+      : null;
+  }
+  /**
+   * The zoom grid of this frame (terrain-zoom.ts): under a narrow field, 38 m nodes where the view looks past the 38 m level's own ground.
+   * Null — no zoom, near ground alone in sight, its pipelines compiling —: the ground as it always was, not a buffer made for it.
+   */
+  private zoomGrid(
+    enc: GPUCommandEncoder,
+    frame: Float32Array<ArrayBuffer>,
+    level: number,
+    window: TerrainWindow,
+    rings: readonly TerrainRing[],
+    target: Target,
+    s: Settings,
+  ): ZoomDraw | null {
+    const near = this.lastNear,
+      cam = this.lastCam,
+      cache = this.terrainSurfaceCache;
+    this.zoomCalled = this.terrainZoomOn && this.farGround && zoomField(this.zoomCalled, s.fov);
+    if (!near || !cam || !cache || (!this.zoomCalled && !this.terrainZoom)) return null;
+    const at = (lv: number) => (lv === level ? window : (rings.find((r) => r.level === lv)?.window ?? null));
+    const within = at(ZOOM_LEVEL);
+    const over = ZOOM_OVER.map(at);
+    const now = this.frameMs();
+    const Z = (this.terrainZoom ??= new TerrainZoom(this.device, () => zoomRasterShader(terrainRasterShader(this.traceSource)), [
+      { format: TERRAIN_RASTER_FORMAT },
+      NO_MOTION,
+      { format: TERRAIN_RASTER_ID_FORMAT },
+    ]));
+    const [o4, o5] = over;
+    const can = this.zoomCalled && level <= ZOOM_LEVEL && !!o4 && !!o5;
+    if (!can) Z.aim = null;
+    else {
+      // (the ground looked for when the view has turned by a twentieth of its field or moved 20 m, ten times a second at most; each
+      // second besides: the heights that came in meanwhile)
+      const eye = terrainRasterEye(near);
+      const body = (v: readonly number[]) => near.axes.map((a) => a[0]! * v[0]! + a[1]! * v[1]! + a[2]! * v[2]!) as Vec3;
+      const fwd = body(cam.fwd);
+      const grain = (s.fov * Math.PI) / 180 / 20;
+      const key = `${fwd.map((x) => Math.round(x / grain)).join()}|${eye.map((x) => Math.round(x / 20)).join()}|${s.fov.toFixed(1)}`;
+      if (now - Z.aimAt > 1000 || now < Z.aimAt || (key !== Z.aimKey && now - Z.aimAt > 100)) {
+        Z.aimAt = now;
+        Z.aimKey = key;
+        const deg = 180 / Math.PI;
+        Z.aim = zoomAim(
+          eye,
+          fwd,
+          body(cam.up),
+          s.fov,
+          (lat, lon) => groundBare("earth", bodyFixedOf("earth", lat * deg, lon * deg, 0)),
+          // (drawn that fine already — or past what the two coarser levels hold all round it)
+          (q) => (within && windowHas(within, ZOOM_LEVEL, q.lon, q.lat, 16)) || !windowHas(o5, ZOOM_OVER[1], q.lon, q.lat, 27),
+        );
+      }
+    }
+    const ref =
+      this.paramsF[69 * 4 + 3]! > 0.5 ? ([this.paramsF[69 * 4]!, this.paramsF[69 * 4 + 1]!, this.paramsF[69 * 4 + 2]!] as const) : null;
+    const draws =
+      !!o4 &&
+      !!o5 &&
+      level <= ZOOM_LEVEL &&
+      Z.update(
+        enc,
+        now,
+        Z.aim,
+        [o4, o5],
+        cache,
+        ref,
+        this.earthTiles.changes,
+        `${this.earthMaps.tier}|${seaTide()}`,
+        (lv) => TABLE_TERRAIN + TERRAIN_CACHE_HEADER + lv * TERRAIN_CACHE_NODE_VEC4S,
+        () => this.prof.pass("terrain zoom grid"),
+      );
+    if (!draws) return null;
+    const cv = this.context.canvas as HTMLCanvasElement;
+    const w = Z.place.window!;
+    const f = terrainRasterFrame(near, cam, w, ZOOM_LEVEL, target, { width: cv.width, height: cv.height }, "depth", s.fov, 1);
+    // (the frame's jitter; its depth the 38 m level's own, before the coarser ones' — terrainRings)
+    f[30] = frame[30]!;
+    f[31] = frame[31]!;
+    f[23] = f[23]! * (1 - 1e-5 * (ZOOM_LEVEL - level));
+    return { grid: Z, window: w, frame: f, within };
   }
 
   /**
@@ -16637,6 +16752,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // (the EOTS's thermal view draws the same ground from the jet — W13b)
     this.eotsMain = frame;
     this.eotsSources = sources;
+    this.lastRings = this.terrainRings(frame, level, window, target, s);
+    this.zoomDrawn = this.zoomGrid(enc, frame, level, window, this.lastRings, target, s);
     const drawn = this.terrainRaster.encodeVisibility(
       enc,
       sources,
@@ -16646,7 +16763,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       runwayVec,
       (label, descriptor) => this.prof.pass(label, descriptor),
       trees ? (pass) => this.sceneryRaster!.draw(pass) : undefined,
-      (this.lastRings = this.terrainRings(frame, level, window, target, s)),
+      this.lastRings,
       // (past the last ring, or the patch alone: a mark one coarser — a seam, a step more of tolerance)
       this.farGround
         ? (last) =>
@@ -16659,12 +16776,18 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
               (last?.rank ?? 0) + 1,
             )
         : null,
+      this.zoomDrawn,
     );
     // (the scenery's params when its raster ran this frame: its buildings cast into the cascades — Q4 S1)
     this.sunScp = trees ? this.earthScenery.params() : null;
     this.sunMeshKey = this.sunWindowsInKey
       ? `${level}:${window.i}:${window.j};${(this.lastRings ?? []).map((g) => `${g.level}:${g.window.i}:${g.window.j}:${g.hole.join(":")}`).join(";")}`
       : "";
+    // (the zoom grid casts as it is drawn: again when it moves, and by quarters of its fades)
+    if (this.zoomDrawn && this.terrainZoom) {
+      const z = this.terrainZoom;
+      this.sunMeshKey += `;zoom:${z.bakes}:${Math.ceil(4 * z.place.share)}:${Math.ceil(4 * z.place.gone)}`;
+    }
     this.encodeSunShadow(enc, drawn);
     // (Q4 L2a: the ground's occlusion from this frame's distances, before the shading reads it — off: 1 written, nothing stale)
     // (off: one pass writing 1 as it is turned off — nothing stale read —, none after)

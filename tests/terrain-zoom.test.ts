@@ -1,0 +1,304 @@
+// The ground's zoom grid (src/system/terrain-zoom.ts): nothing of it without a zoom, the ground touched never its, its joins exact.
+import { expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import type { Vec3 } from "../src/math/vec3";
+import traceWGSL from "../src/shaders/trace.wgsl" with { type: "text" };
+import { geodeticToCart, WGS84_A, WGS84_F } from "../src/system/ellipsoid";
+import { TERRAIN_CACHE_N, TERRAIN_CACHE_ROUNDS, type TerrainWindow } from "../src/system/terrain-cache-layout";
+import { ringCut, terrainRasterShader } from "../src/system/terrain-raster";
+import { terrainRasterMesh } from "../src/system/terrain-raster-mesh";
+import { RASTER_GROUND_LAST, rasterGroundCode } from "../src/system/terrain-raster-hint";
+import {
+  rayGround,
+  TerrainZoom,
+  windowHas,
+  ZOOM_CODE,
+  ZOOM_FADE_MS,
+  ZOOM_HOLD,
+  ZOOM_LEVEL,
+  ZOOM_OFF_DEG,
+  ZOOM_ON_DEG,
+  ZOOM_OVER,
+  ZOOM_RIM,
+  ZoomPlace,
+  zoomAim,
+  zoomField,
+  zoomHole,
+  zoomRasterShader,
+  zoomUniform,
+} from "../src/system/terrain-zoom";
+
+const D = Math.PI / 180;
+const LAST = TERRAIN_CACHE_N - 1;
+const round = (level: number) => TERRAIN_CACHE_ROUNDS[level]!;
+const centred = (level: number, lon: number, lat: number): TerrainWindow => ({
+  i: Math.floor((lon * round(level)) / (2 * Math.PI)) - LAST / 2,
+  j: Math.floor((lat * round(level)) / (2 * Math.PI)) - LAST / 2,
+});
+(globalThis as { GPUBufferUsage?: unknown }).GPUBufferUsage ??= { COPY_DST: 8, INDEX: 16, VERTEX: 32, UNIFORM: 64, STORAGE: 128 };
+/** the GPU as far as it can be counted: what is made, compiled, written */
+function device() {
+  const made: string[] = [];
+  const thing = (what: string) => (d?: { label?: string; size?: number }) => {
+    made.push(`${what}:${d?.label ?? ""}`);
+    return { size: d?.size ?? 0, destroy: () => made.push(`freed:${what}`), getBindGroupLayout: () => ({}) };
+  };
+  const d = {
+    createBuffer: thing("buffer"),
+    createShaderModule: thing("module"),
+    createBindGroup: thing("group"),
+    createRenderPipelineAsync: async (x: { label?: string }) => thing("pipeline")(x),
+    queue: { writeBuffer: () => {} },
+  };
+  return { made, device: d as unknown as GPUDevice };
+}
+const cache = { bakeApart: () => true } as unknown as import("../src/system/terrain-cache").TerrainCache;
+// (Zermatt's side of the Matterhorn: eye and summit some 9 km apart)
+const AIM = { lon: 7.6585 * D, lat: 45.9764 * D, far: 9000 };
+const over = [centred(4, 7.75 * D, 46.02 * D), centred(5, 7.75 * D, 46.02 * D)];
+
+test("without a zoom, nothing of it exists: no buffer, no pipeline, no module, no pass", () => {
+  const { made, device: d } = device();
+  let asked = 0;
+  const z = new TerrainZoom(d, () => (asked++, ""), []);
+  for (let k = 0; k < 200; k++)
+    expect(
+      z.update(
+        {} as GPUCommandEncoder,
+        16 * k,
+        null,
+        over,
+        cache,
+        null,
+        [],
+        "",
+        () => 0,
+        () => ({}),
+      ),
+    ).toBe(false);
+  expect(made).toEqual([]);
+  expect([asked, z.bytes, z.bakes, z.frames]).toEqual([0, 0, 0, 0]);
+  // (every field the game flies with is no zoom; and the witness: a narrow one is)
+  let was = false;
+  for (const fov of [110, 71.5, 60, 45, 40, 30, 21]) expect((was = zoomField(was, fov))).toBe(false);
+  expect(zoomField(false, 9)).toBe(true);
+});
+
+test("a zoom makes it once, leaves it a minute, then gives it all back", async () => {
+  const { made, device: d } = device();
+  const z = new TerrainZoom(d, () => "", []);
+  const step = (now: number, aim: typeof AIM | null) =>
+    z.update(
+      {} as GPUCommandEncoder,
+      now,
+      aim,
+      over,
+      cache,
+      null,
+      [],
+      "",
+      () => 0,
+      () => ({}),
+    );
+  expect(step(0, AIM)).toBe(false);
+  await Bun.sleep(1);
+  expect(z.ready).toBe(true);
+  let t = 16;
+  for (; t < 3000; t += 16) expect(step(t, AIM)).toBe(true);
+  expect(z.bakes).toBe(1);
+  const buffers = made.filter((m) => m.startsWith("buffer")).length;
+  expect(z.bytes).toBeGreaterThan(1e6);
+  expect(z.bytes).toBeLessThan(4e6);
+  // (the zoom left: it slides back onto the coarser ground, then is no more)
+  const end = t + ZOOM_FADE_MS + 100;
+  let drawn = 0;
+  for (; t < end; t += 16) drawn += step(t, null) ? 1 : 0;
+  expect(drawn).toBeGreaterThan(40);
+  expect(step(t, null)).toBe(false);
+  expect(z.bytes).toBeGreaterThan(0);
+  step(t + 61_000, null);
+  expect(z.bytes).toBe(0);
+  expect(made.filter((m) => m === "freed:buffer").length).toBe(buffers);
+});
+
+test("the field's two thresholds: no blink between them", () => {
+  let was = false,
+    changes = 0;
+  // (a field trembling across the first, then across the second)
+  for (let k = 0; k < 200; k++) {
+    const fov = (k < 100 ? ZOOM_ON_DEG : ZOOM_OFF_DEG) + (k % 2 ? 0.4 : -0.4);
+    const now = zoomField(was, fov);
+    if (now !== was) changes++;
+    was = now;
+  }
+  expect(changes).toBe(2);
+});
+
+test("the height shown never jumps: in, moved, its data changed, out", () => {
+  // The height drawn at a place, as the shader has it: before, now and the coarser ground, each told apart by its own number.
+  const p = new ZoomPlace();
+  const heights = [0, 0];
+  let data = 100;
+  const coarse = 40;
+  const at = { lon: AIM.lon, lat: AIM.lat };
+  const per = round(ZOOM_LEVEL) / (2 * Math.PI);
+  const shown = () => {
+    if (!p.window) return coarse;
+    const rim = (w: TerrainWindow) => {
+      const e = Math.min(at.lon * per - w.i, at.lat * per - w.j, LAST - (at.lon * per - w.i), LAST - (at.lat * per - w.j));
+      return e < 0 ? 1 : Math.min(Math.max((ZOOM_RIM[1] - e) / (ZOOM_RIM[1] - ZOOM_RIM[0]), 0), 1);
+    };
+    const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+    const now = mix(heights[p.slot]!, coarse, rim(p.window));
+    const was = p.old ? mix(heights[p.slot ? 0 : 1]!, coarse, rim(p.old)) : coarse;
+    return mix(mix(now, was, p.share), coarse, p.gone);
+  };
+  let was = shown(),
+    worst = 0,
+    aim: { lon: number; lat: number } | null = null,
+    bakes = 0;
+  for (let t = 0; t < 30_000; t += 16) {
+    // (looked at from 1 s; the view panning 60 nodes past it from 5 s; its data other at 12 s; the zoom left at 20 s)
+    if (t >= 1000) aim = { ...at };
+    if (t >= 5000) aim = { lon: at.lon + Math.min((t - 5000) / 50, 60) / per, lat: at.lat };
+    const dirty = t >= 12_000 && data === 100;
+    if (t >= 20_000) aim = null;
+    if (p.step(t, aim, dirty)) {
+      if (dirty && p.share === 1 && p.old && p.old.i === p.window!.i) data = 180;
+      heights[p.slot] = data;
+      bakes++;
+    }
+    worst = Math.max(worst, Math.abs(shown() - was));
+    was = shown();
+  }
+  expect(bakes).toBeGreaterThan(2);
+  expect(data).toBe(180);
+  expect(p.window).toBeNull();
+  // (140 m over 800 ms at 60 images a second: under 3 m an image; a jump would be 60)
+  expect(worst).toBeLessThan(3.5);
+});
+
+test("a fast turn: the grid is elsewhere at once, from the coarser ground", () => {
+  const p = new ZoomPlace();
+  p.step(0, AIM, false);
+  p.step(300, AIM, false);
+  expect(p.share).toBeGreaterThan(0.5);
+  expect(p.step(316, { lon: AIM.lon + 2 * D, lat: AIM.lat }, false)).toBe(true);
+  expect([p.share, p.old]).toEqual([1, null]);
+  // (and a small one waits for the fade under way)
+  const q = new ZoomPlace();
+  q.step(0, AIM, false);
+  const near = { lon: AIM.lon + ((ZOOM_HOLD + 8) * 2 * Math.PI) / round(ZOOM_LEVEL), lat: AIM.lat };
+  expect(q.step(300, near, false)).toBe(false);
+  expect(q.step(ZOOM_FADE_MS + 10, near, false)).toBe(true);
+  expect(q.old).not.toBeNull();
+});
+
+test("its nodes on the coarser grids are theirs, and the ring is cut only under its settled part", () => {
+  const p = new ZoomPlace();
+  p.step(0, AIM, false);
+  const f = zoomUniform(p, over, (l) => l);
+  for (const [k, level] of ZOOM_OVER.entries()) {
+    const o = over[k]!,
+      w = p.window!;
+    const ratio = round(ZOOM_LEVEL) / round(level);
+    expect([f[4 * k + 2]!, f[4 * k + 3]!]).toEqual([level, ratio]);
+    // (the same place by the two lattices)
+    for (const n of [0, 77, LAST]) {
+      const there = (n + f[4 * k]!) / ratio;
+      expect(((w.i + n) * 2 * Math.PI) / round(ZOOM_LEVEL)).toBeCloseTo(((o.i + there) * 2 * Math.PI) / round(level), 12);
+    }
+    // (a ring's triangle left out lies wholly within the grid; one that reaches its first nodes is kept, where the grid is the ring's ground)
+    const { hole, ratio: r } = zoomHole(w, o, level);
+    const mesh = terrainRasterMesh(o, level, new Float32Array(4));
+    const far: [number, number] = [1e6, 1e6];
+    const whole = ringCut(mesh, far, 4);
+    const all = whole.kept.slice(0, whole.n);
+    const cut = ringCut(mesh, far, 4, { hole, ratio: r });
+    const kept = new Set<string>();
+    for (let i = 0; i < cut.n; i += 3) kept.add(`${cut.kept[i]},${cut.kept[i + 1]},${cut.kept[i + 2]}`);
+    let out = 0;
+    for (let i = 0; i < all.length; i += 3) {
+      if (kept.has(`${all[i]},${all[i + 1]},${all[i + 2]}`)) {
+        // (kept: a corner of it at least is on the rim's whole part, or outside)
+        const inside = [0, 1, 2].every((c) =>
+          [0, 1].every((a) => {
+            const x = mesh.vertices[3 * all[i + c]! + a]! * r + hole[a]!;
+            return x > ZOOM_RIM[0] && x < LAST - ZOOM_RIM[0];
+          }),
+        );
+        expect(inside).toBe(false);
+        continue;
+      }
+      out++;
+      for (let c = 0; c < 3; c++)
+        for (let a = 0; a < 2; a++) {
+          const x = mesh.vertices[3 * all[i + c]! + a]! * r + hole[a]!;
+          expect(x > 0 && x < LAST).toBe(true);
+        }
+    }
+    expect(out).toBeGreaterThan(level === 4 ? 4000 : 200);
+  }
+});
+
+test("its mark is a ground's, of the patch's tolerance, and no other ground's", () => {
+  expect(ZOOM_CODE).toBeLessThanOrEqual(RASTER_GROUND_LAST);
+  // (the patch at any level it is drawn at with the grid, its rings, the far ground past them: terrainRings)
+  for (let level = 0; level <= ZOOM_LEVEL; level++) {
+    for (let lv = level; lv <= 7; lv++) expect(rasterGroundCode(lv - level, Math.max(0, lv - 4))).not.toBe(ZOOM_CODE);
+  }
+});
+
+test("its module is the ground's with the heights read elsewhere; the ground's own is not touched", () => {
+  const ground = terrainRasterShader(traceWGSL);
+  expect(ground).not.toContain("zoom");
+  const zoom = zoomRasterShader(ground);
+  expect(zoom.match(/fn levelHeight\(/g)?.length).toBe(1);
+  expect(zoom).toContain("@binding(10) var<storage, read> zoomBefore");
+  expect(zoom.replace(/\n\/\/ \(near, far[\s\S]*?fn levelHeight[\s\S]*?\n}/, "").length).toBeLessThan(ground.length);
+});
+
+test("the ground looked at: the slope in the middle of the view, past the near one that is fine already", () => {
+  const eye = geodeticToCart(WGS84_A, WGS84_F, 46 * D, 7 * D, 2000) as Vec3;
+  const up = [Math.cos(46 * D) * Math.cos(7 * D), Math.cos(46 * D) * Math.sin(7 * D), Math.sin(46 * D)] as Vec3;
+  const north = [-Math.sin(46 * D) * Math.cos(7 * D), -Math.sin(46 * D) * Math.sin(7 * D), Math.cos(46 * D)] as Vec3;
+  // (flat at 1 000 m, a wall of 3 000 m from 9 km north on)
+  const per = WGS84_A;
+  const ground = (lat: number) => ((lat - 46 * D) * per > 9000 ? 3000 : 1000);
+  const hit = rayGround(eye, north, ground)!;
+  expect(hit.far).toBeGreaterThan(8900);
+  expect(hit.far).toBeLessThan(9100);
+  // (the sky over it: none; the view's lower rows find the wall then)
+  const high = north.map((v, k) => v + 0.2 * up[k]!) as Vec3;
+  const l = Math.hypot(...high);
+  expect(rayGround(eye, high.map((v) => v / l) as Vec3, ground)).toBeNull();
+  const tilt = north.map((v, k) => v + 0.12 * up[k]!) as Vec3;
+  const aim = zoomAim(eye, tilt, up, 9, ground, (at) => at.far < 5000);
+  expect(aim!.far).toBeGreaterThan(8900);
+  // (only near ground in the view: nothing to refine)
+  const down = north.map((v, k) => v - 0.9 * up[k]!) as Vec3;
+  expect(zoomAim(eye, down, up, 9, ground, (at) => at.far < 5000)).toBeNull();
+  // (its cost: under a millisecond and a half, ten times a second at most)
+  const t0 = performance.now();
+  for (let k = 0; k < 50; k++) zoomAim(eye, tilt, up, 9, ground, () => false);
+  expect((performance.now() - t0) / 50).toBeLessThan(1.5);
+});
+
+test("a window holds a place by its rim", () => {
+  const w = centred(ZOOM_LEVEL, AIM.lon, AIM.lat);
+  expect(windowHas(w, ZOOM_LEVEL, AIM.lon, AIM.lat, 100)).toBe(true);
+  expect(windowHas(w, ZOOM_LEVEL, AIM.lon + 2 * Math.PI, AIM.lat, 100)).toBe(true);
+  expect(windowHas(w, ZOOM_LEVEL, AIM.lon + D, AIM.lat, 0)).toBe(false);
+});
+
+test("the ground touched never reads it: only the ground's drawing knows the grid", () => {
+  const readers: string[] = [];
+  for (const f of readdirSync("src", { recursive: true }) as string[]) {
+    if (!/\.(ts|tsx|wgsl)$/.test(f) || f.endsWith("system/terrain-zoom.ts")) continue;
+    if (/terrain-zoom|terrainZoom|zoomRasterShader/.test(readFileSync(`src/${f}`, "utf8"))) readers.push(f);
+  }
+  expect(readers.sort()).toEqual(["renderer.ts", "system/terrain-cache.ts", "system/terrain-raster.ts"]);
+  // (and none of its heights comes back to the processor: no buffer of it can be copied from or mapped)
+  const own = readFileSync("src/system/terrain-zoom.ts", "utf8");
+  expect(own).not.toMatch(/COPY_SRC|MAP_READ|mapAsync/);
+});

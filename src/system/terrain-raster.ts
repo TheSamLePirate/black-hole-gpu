@@ -33,6 +33,7 @@ import {
   TERRAIN_RASTER_UNIFORM_BYTES,
 } from "./terrain-raster-frame";
 import { rasterGroundCode } from "./terrain-raster-hint";
+import { ZOOM_LEVEL, ZOOM_OVER, type ZoomDraw, zoomHole } from "./terrain-zoom";
 import {
   RASTER_MESH_INDEX_BYTES,
   RASTER_MESH_VERTEX_BYTES,
@@ -744,11 +745,12 @@ function ringBoxes(mesh: { vertices: Float32Array; indices: Uint32Array }): Floa
 let ringScratch = new Uint32Array(0);
 /** A ring's triangles kept: those not wholly inside the finer level (x = v·ratio + hole in (RING_OVERLAP, last − RING_OVERLAP) at their
  *  three corners) — tests/terrain-ring-cut.test.ts: the same set as the corners tested one by one. `kept` is a shared scratch array: its
- *  first `n` read before the next call */
+ *  first `n` read before the next call. `also`: a second grid over the ring, its triangles cut out alike (the zoom's: terrain-zoom.ts) */
 export function ringCut(
   mesh: { vertices: Float32Array; indices: Uint32Array; starts: Uint32Array },
   hole: readonly number[],
   ratio: number,
+  also?: { hole: readonly number[]; ratio: number },
 ) {
   const ix = mesh.indices;
   const last = TERRAIN_CACHE_N - 1;
@@ -757,6 +759,10 @@ export function ringCut(
     hi = (last - RING_OVERLAP - hole[0]!) / ratio,
     loY = (RING_OVERLAP - hole[1]!) / ratio,
     hiY = (last - RING_OVERLAP - hole[1]!) / ratio;
+  // (none: an empty box)
+  const [lo2, hi2, loY2, hiY2] = also
+    ? [0, 1].flatMap((k) => [(RING_OVERLAP - also.hole[k]!) / also.ratio, (last - RING_OVERLAP - also.hole[k]!) / also.ratio])
+    : [1, 0, 1, 0];
   // (into one scratch array, grown when needed, not a new one at each step: 1.5 MB a rebuild, four a second in flight — the collector's
   // work; the caller copies its first n out before the next call)
   if (ringScratch.length < ix.length) ringScratch = new Uint32Array(ix.length);
@@ -767,7 +773,10 @@ export function ringCut(
   let k = 1;
   for (let t = 0, i = 0; i < ix.length; t += 4, i += 3) {
     while (i >= mesh.starts[k]!) starts[k++] = n;
-    if (!(box[t]! > lo && box[t + 1]! < hi && box[t + 2]! > loY && box[t + 3]! < hiY)) {
+    if (
+      !(box[t]! > lo && box[t + 1]! < hi && box[t + 2]! > loY && box[t + 3]! < hiY) &&
+      !(also && box[t]! > lo2! && box[t + 1]! < hi2! && box[t + 2]! > loY2! && box[t + 3]! < hiY2!)
+    ) {
       kept[n++] = ix[i]!;
       kept[n++] = ix[i + 1]!;
       kept[n++] = ix[i + 2]!;
@@ -799,6 +808,9 @@ interface RingState {
   /** (T6) its bind groups for each cascade of the shadow atlas, and the table they were made with */
   sunBinds: (GPUBindGroup | null)[];
   sunTable: GPUBuffer | null;
+  /** under the zoom grid (terrain-zoom.ts): its triangles with that grid's place cut out too, for the ground's pass and the relief's shadow
+   *  map, which draw it; the other views of the ground draw the ring whole */
+  zoomed: { key: string; index: GPUBuffer; count: number; starts: Uint32Array } | null;
 }
 
 interface Attachments {
@@ -1102,6 +1114,7 @@ export class TerrainRaster {
         sources: null,
         sunBinds: [],
         sunTable: null,
+        zoomed: null,
       };
       this.rings[k] = r;
     }
@@ -1406,7 +1419,9 @@ export class TerrainRaster {
     scenery?: (pass: GPURenderPassEncoder) => void,
     rings: TerrainRing[] = [],
     far: ((last: TerrainRing | null) => Float32Array<ArrayBuffer> | null) | null = null,
+    zoom: ZoomDraw | null = null,
   ): boolean {
+    this.zoomLast = null;
     this.idle("compiling");
     if (this.disposed || this.error) return false;
     if (!this.mesh) return false;
@@ -1501,13 +1516,25 @@ export class TerrainRaster {
     if (this.ringPipe)
       for (let k = 0; k < rings.length; k++) {
         const r = this.ringState(k);
-        if (this.drawRing(pass, this.ringPipe, r, rings[k]!, sources)) {
+        if (this.drawRing(pass, this.ringPipe, r, rings[k]!, sources, zoom)) {
           this.ringsDrawn++;
           this.ringsLast.push({ r, level: rings[k]!.level, frame: rings[k]!.frame });
           last = rings[k]!;
           lastUniform = r.uniform;
         }
       }
+    // (the zoom grid, where the view looks under a narrow field)
+    if (zoom) {
+      const plain = terrainRasterMesh(zoom.window, ZOOM_LEVEL, new Float32Array(4));
+      zoom.grid.mesh(
+        zoom,
+        () => plain.vertices,
+        (hole) => ringCut(plain, hole, 1),
+      );
+      zoom.grid.set(pass, zoom, sources);
+      this.drawGround(pass, zoom.frame, zoom.grid.starts, zoom.grid.indexCount);
+      this.zoomLast = { ...zoom, sources };
+    }
     // (past the last of them, to the horizon)
     const farFrame = far?.(last);
     this.farDrawn = !!farFrame && this.drawFar(pass, farFrame, lastUniform, sources);
@@ -1551,7 +1578,29 @@ export class TerrainRaster {
     return true;
   }
 
-  private drawRing(pass: GPURenderPassEncoder, pipe: GPURenderPipeline, r: RingState, ring: TerrainRing, sources: TerrainCacheSources) {
+  /** the zoom grid drawn this frame (null: none) — the relief's shadow map draws it too */
+  private zoomLast: (ZoomDraw & { sources: TerrainCacheSources }) | null = null;
+  /** A ring's triangles less those under the zoom grid: made again when either has moved. */
+  private ringUnderZoom(r: RingState, ring: TerrainRing, zoom: ZoomDraw): NonNullable<RingState["zoomed"]> {
+    const also = zoomHole(zoom.window, ring.window, ring.level);
+    const key = `${r.cutKey}|${also.hole.join(":")}:${also.ratio}`;
+    if (r.zoomed?.key === key) return r.zoomed;
+    const mesh = terrainRasterMesh(ring.window, ring.level, new Float32Array(4));
+    const { kept, n, starts } = ringCut(mesh, ring.hole, ring.ratio, also);
+    const index =
+      r.zoomed?.index ?? this.device.createBuffer({ size: RASTER_MESH_INDEX_BYTES, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+    this.device.queue.writeBuffer(index, 0, kept, 0, n);
+    return (r.zoomed = { key, index, count: n, starts });
+  }
+
+  private drawRing(
+    pass: GPURenderPassEncoder,
+    pipe: GPURenderPipeline,
+    r: RingState,
+    ring: TerrainRing,
+    sources: TerrainCacheSources,
+    zoom: ZoomDraw | null = null,
+  ) {
     const d = this.device;
     const key = `${ring.level}:${ring.window.i}:${ring.window.j}:${ring.hole[0]}:${ring.hole[1]}:${ring.ratio}`;
     const cut = `${ring.level}:${ring.hole[0]}:${ring.hole[1]}:${ring.ratio}`;
@@ -1617,8 +1666,14 @@ export class TerrainRaster {
     pass.setPipeline(pipe);
     pass.setBindGroup(0, r.bind);
     pass.setBindGroup(1, r.heightBind);
-    pass.setIndexBuffer(r.index, "uint32");
     pass.setVertexBuffer(0, r.vertex);
+    if (zoom && (ZOOM_OVER as readonly number[]).includes(ring.level)) {
+      const z = this.ringUnderZoom(r, ring, zoom);
+      pass.setIndexBuffer(z.index, "uint32");
+      this.drawGround(pass, ring.frame, z.starts, z.count);
+      return true;
+    }
+    pass.setIndexBuffer(r.index, "uint32");
     this.drawGround(pass, ring.frame, r.starts, r.indexCount);
     return true;
   }
@@ -2023,9 +2078,20 @@ export class TerrainRaster {
         }
         r.sunBinds[k] ??= bind(r.uniform, k);
         pass.setBindGroup(0, r.sunBinds[k]!);
-        pass.setIndexBuffer(r.index, "uint32");
+        const z = this.zoomLast && (ZOOM_OVER as readonly number[]).includes(level) ? r.zoomed : null;
+        pass.setIndexBuffer(z?.index ?? r.index, "uint32");
         pass.setVertexBuffer(0, r.vertex);
-        cast(frame, r.starts, r.indexCount);
+        cast(frame, z?.starts ?? r.starts, z?.count ?? r.indexCount);
+      }
+      // (the zoom grid as the image has it: a crest drawn finer casts its own shadow)
+      const z = this.zoomLast;
+      if (z && k > 0) {
+        z.grid.set(pass, z, z.sources, this.sunUniforms[k]!);
+        cast(z.frame, z.grid.starts, z.grid.indexCount);
+        if (!scenery) {
+          pass.setPipeline(pipe);
+          pass.setBindGroup(1, this.sunHeightBind!);
+        }
       }
       scenery?.(pass, k);
     }
@@ -2166,7 +2232,7 @@ export class TerrainRaster {
     this.wirePoints?.destroy();
     for (const b of this.wireBinds.values()) b.mesh.destroy();
     this.wireBinds.clear();
-    for (const r of this.rings) for (const b of [r.vertex, r.index, r.uniform, r.hole]) b.destroy();
+    for (const r of this.rings) for (const b of [r.vertex, r.index, r.uniform, r.hole, r.zoomed?.index]) b?.destroy();
     this.rings = [];
     for (const a of [...this.retired, ...(this.attachments ? [this.attachments] : [])]) {
       a.distance.destroy();

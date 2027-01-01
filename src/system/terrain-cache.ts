@@ -520,6 +520,39 @@ export class TerrainCache {
     return bake.length > 0;
   }
 
+  /** One grid more on a level's lattice, at the caller's window, into the caller's buffer: the zoom grid (terrain-zoom.ts). The table, the
+   *  levels and what reads them are left alone. False: not compiled, nothing to bake from yet. */
+  bakeApart(
+    enc: GPUCommandEncoder,
+    window: TerrainWindow,
+    level: number,
+    tilesRef: readonly [number, number, number] | null,
+    out: { uniform: GPUBuffer; heights: GPUBuffer },
+    timestamp?: () => GPUComputePassDescriptor,
+  ): boolean {
+    const { pipeline, sources } = this;
+    if (this.disposed || !pipeline || !sources || !this.input) return false;
+    const round = TERRAIN_CACHE_ROUNDS[level]!;
+    this.device.queue.writeBuffer(out.uniform, 0, terrainWindowParams(window, round, true));
+    this.device.queue.writeBuffer(out.uniform, 32, terrainCacheTiles(window, round, tilesRef));
+    const pass = enc.beginComputePass(timestamp?.());
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, this.input);
+    pass.setBindGroup(
+      1,
+      this.device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(1),
+        entries: [
+          { binding: 0, resource: { buffer: out.uniform } },
+          { binding: 1, resource: { buffer: out.heights } },
+        ],
+      }),
+    );
+    pass.dispatchWorkgroups(Math.ceil(TERRAIN_CACHE_N / 8), Math.ceil(TERRAIN_CACHE_N / 8));
+    pass.end();
+    return true;
+  }
+
   /** Ready in the current submission, including any bake/copy encoded before the pilot's draw. */
   /** the level's next window, decided ahead (null: none yet) — the patch's mesh made for it before the window moves */
   upcomingWindow(level: number): TerrainWindow | null {

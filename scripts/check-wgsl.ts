@@ -29,6 +29,7 @@ import { earthHorizonShader } from "../src/system/earth-horizons";
 import { liteTilesShader } from "../src/system/lite-tiles";
 import { WATER_TILES_WGSL } from "../src/system/screen-tiles";
 import { terrainRasterShader } from "../src/system/terrain-raster";
+import { zoomRasterShader } from "../src/system/terrain-zoom";
 import { COMPOSITE_WGSL, HOT_WGSL, INSET_WGSL, MESH_WGSL } from "../src/system/thermal-view";
 import { forestModuleOf, sceneryRasterShader } from "../src/system/scenery-raster";
 import { withSunShadow, withTerrainRaster } from "../src/system/terrain-raster-hint";
@@ -59,6 +60,7 @@ shaders["trace.wgsl + forest + terrain cache"] = traced;
 shaders["terrain height cache bake (system/terrain-cache.ts)"] = terrainCacheShader(traced);
 shaders["earth horizons bake (system/earth-horizons.ts)"] = earthHorizonShader();
 shaders["terrain raster pilot (system/terrain-raster.ts)"] = terrainRasterShader(traced);
+shaders["terrain zoom grid (system/terrain-zoom.ts)"] = zoomRasterShader(terrainRasterShader(traced));
 // (the EOTS's thermal view — PLAN-GUERRE-AAA W13b: its hot spots and its composite into the PCD)
 shaders["eots hot spots (system/thermal-view.ts)"] = HOT_WGSL;
 shaders["eots composite (system/thermal-view.ts)"] = COMPOSITE_WGSL;
