@@ -90,16 +90,6 @@ test("no surface there, or no ground: the ground its own", () => {
   expect(ground[T * 20 + 20]).toBe(12);
 });
 
-test("a far tile's array: its bare ground first — the CPU's —, its overground after; drawn, their sum", async () => {
-  const { drawnHeight } = await import("../src/system/earth-tiles");
-  const both = new Float32Array(2 * T * T);
-  both[5] = 40;
-  both[T * T + 5] = 210;
-  expect(drawnHeight(both, 5)).toBe(250);
-  const bare = new Float32Array(T * T).fill(12);
-  expect(drawnHeight(bare, 5)).toBe(12);
-});
-
 test("the surface cache's bake over a survey: its tiles as the pixels read them, not at the node's footprint", async () => {
   const { terrainCacheShader, SURVEY_RES } = await import("../src/system/terrain-cache");
   const bake = terrainCacheShader(await Bun.file(new URL("../src/shaders/trace.wgsl", import.meta.url)).text());

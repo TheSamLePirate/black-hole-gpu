@@ -3,6 +3,7 @@ import { detailOrigin } from "./detail-scans";
 import type { Vec3 } from "../physics";
 import { forestKindTable, forestSeason } from "./forest";
 import { SceneryContact } from "./scenery-contact";
+import type { TreeScene } from "./tree-feet";
 import { swControls } from "./earth-tiles";
 import { sceneryBox, sceneryChains } from "./scenery-sources";
 import { cartToGeodetic, geodeticToCart, WGS84_A, WGS84_F } from "./ellipsoid";
@@ -803,6 +804,12 @@ export class EarthScenery {
   buildingLeaf = -1;
   /** (PLAN-GIS-VIEWER-AAA G5) the uploaded scene's geometries' first vec4 (its header's second float): a pixel's leaf is counted from it */
   geomOffset = 0;
+  /** the drawn scene's trees as the page holds them, and where the buffer has them (tree-feet.ts); null: none */
+  get trees(): TreeScene | null {
+    const c = this.contact;
+    if (!this.forestAt || !this.allocated || !c?.forest) return null;
+    return { buffer: this.buffer, at: this.forestAt, forest: c.forest, frame: c.frame };
+  }
   get forestCells() {
     return this.data?.forestCells ?? 0;
   }

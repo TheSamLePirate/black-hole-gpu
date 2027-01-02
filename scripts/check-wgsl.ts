@@ -37,6 +37,7 @@ import { withSunShadow, withTerrainRaster } from "../src/system/terrain-raster-h
 import { withCloudPass } from "../src/system/cloud-pass";
 import { withCloudShadow } from "../src/system/cloud-shadow";
 import { withTreeShadow } from "../src/system/tree-shadow";
+import { TREE_FEET_WGSL } from "../src/system/tree-feet";
 import { withHorizonMaps } from "../src/system/horizon-maps";
 import { ORTHO_MIP_WGSL, withOrthoImagery } from "../src/system/earth-tiles";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
@@ -68,6 +69,7 @@ shaders["eots composite (system/thermal-view.ts)"] = COMPOSITE_WGSL;
 shaders["eots inset (system/thermal-view.ts)"] = INSET_WGSL;
 shaders["eots target mesh (system/thermal-view.ts)"] = MESH_WGSL;
 shaders["scenery raster instances (system/scenery-raster.ts)"] = sceneryRasterShader(forestModuleOf(traced));
+shaders["the trees' feet on the drawn ground (system/tree-feet.ts)"] = TREE_FEET_WGSL;
 // (the tracer as the full device builds it: the raster patch's distances read by the ground march)
 shaders["trace.wgsl with the raster hint"] = withTerrainRaster(traced, true);
 shaders[

@@ -78,6 +78,9 @@ const play = async (status: number) => {
     },
     sendTo: async () => ({}),
   };
+  // (the lab's other Macs not asked: the provider alone)
+  const peers = process.env.E2E_EARTH_PEERS;
+  process.env.E2E_EARTH_PEERS = "off";
   globalThis.fetch = (async (u: string) => {
     sent.push(u);
     return new Response(status === 200 ? "tile" : "no", { status });
@@ -92,6 +95,8 @@ const play = async (status: number) => {
     return { sent: sent.length, codes: replies.map((r) => r.responseCode), counts: c.counts };
   } finally {
     globalThis.fetch = real;
+    if (peers === undefined) delete process.env.E2E_EARTH_PEERS;
+    else process.env.E2E_EARTH_PEERS = peers;
   }
 };
 test("a provider's 429 fails the run, and nothing more is asked of it; 200s, a 404 and a 503 do not", async () => {

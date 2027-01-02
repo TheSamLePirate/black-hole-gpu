@@ -565,6 +565,13 @@ export class TerrainCache {
     return this.generations[level]!;
   }
 
+  /** each level's bakes so far, and whether one fades in now over the one before: what a reader of its heights watches (tree-feet.ts) */
+  get baked(): readonly number[] {
+    return this.generations;
+  }
+  fadingNow(): boolean[] {
+    return this.fadeStart.map((t0) => t0 > 0);
+  }
   levelWindow(level: number): TerrainWindow | null {
     const window = this.windows[level];
     return this.ready[level] && window ? { ...window } : null;

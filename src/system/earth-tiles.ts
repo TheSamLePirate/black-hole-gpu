@@ -837,10 +837,6 @@ export function addOverground(ground: Float32Array, surface: Float32Array, n: nu
   const over = overground(ground, surface, n);
   for (let i = 0; i < over.length; i++) ground[i] = ground[i]! + over[i]!;
 }
-/** a tile's heights drawn: its ground, and its overground where it has one — the second half of its array (the CPU's
- *  contacts, the Auto-GCAS's terrain, the heights over the ground read the first alone: the bare ground) */
-export const drawnHeight = (h: Float32Array, i: number) => (h.length > TILE * TILE ? h[i]! + h[TILE * TILE + i]! : h[i]!);
-
 /** how far the LiDAR HD's terrain may part from RGE ALTI's before RGE ALTI is taken [m] (both 1 m or finer over the land:
  *  apart by more only where the LiDAR's was interpolated — water, its coverage's edge — or at a cliff's very edge) */
 export const LIDAR_TRUST_M = 15;
@@ -1203,7 +1199,7 @@ export type StreetCellRead = (cx: number, cy: number) => Promise<{ street: Array
 
 /**
  * A tile's heights from its national source (I2, I7): its ground marked as a survey's (markFine), the global data's
- * (Terrarium) where it has none; its overground, when it has one, after them — one array (drawnHeight). `ground`: the
+ * (Terrarium) where it has none; its overground, when it has one, after them — one array (its second half). `ground`: the
  * tile's ground already in (refine's first pass) — its surface alone asked.
  */
 async function nationalHeights(
@@ -4610,8 +4606,9 @@ export class EarthTiles {
    * (trace.wgsl: earthTiles): the finest level within the footprint and the next coarser, blended by the
    * footprint and towards the windows' edges; what is left to the global map in rem.
    */
-  /** the ground under q at a footprint [m]: the bare ground (`drawn`: with the far levels' overground, as the tracer draws it) */
-  heightAt(q: Vec3, foot: number, drawn = false): TileSample {
+  /** the ground under q at a footprint [m]: the bare ground, the first half of a far tile's array — its overground, drawn by the GPU, is the
+   *  second (I6) */
+  heightAt(q: Vec3, foot: number): TileSample {
     let h = 0,
       res = 0,
       rem = 1;
@@ -4655,7 +4652,7 @@ export class EarthTiles {
         const d = L.pubData[this.slotOf(L, tx, ty)],
           k = (gy - ty * TILE) * TILE + (gx - tx * TILE);
         if (!d) return 0;
-        return drawn ? drawnHeight(d, k) : d[k]!;
+        return d[k]!;
       };
       const hz = sampleLevel(at, px, py, zf - L.z, texel);
       if (!zTop) {

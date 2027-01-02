@@ -306,11 +306,10 @@ export class BuildingFar {
     }
     this.residents.set(key, r);
     this.counts.put++;
-    if (!FarFeet.needed(words)) {
-      this.raster.farUpload(blocks, words, slot);
-      return;
-    }
-    // (shown once its buildings stand on the ground drawn: its fade-in from then)
+    const shown = !FarFeet.missing(words);
+    if (shown) this.raster.farUpload(blocks, words, slot);
+    if (!FarFeet.needed(words)) return;
+    // (shown once its buildings stand on the ground drawn: its fade-in from then — at once where they all have an altitude)
     this.feet.add({
       key,
       origin: { lat: h.originLat, lon: h.originLon },

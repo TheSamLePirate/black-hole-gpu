@@ -4,6 +4,10 @@
 // distance (drawn-ground.ts) — on a slope its downhill side a little in the ground, never a gap under it —, written where the IGN's altitude
 // goes in its record (RecordFlag.GroundKnown): nothing changed on the GPU.
 //
+// The IGN's buildings (RecordFlag.GroundKnown) stand on their own altitude, the survey's, as long as the ground is drawn with a node every 38 m;
+// past it, every 153 m, they come down onto the triangles as the others do, and back (2 Jan 2027: round Chamonix one in six hung over 2 m in the
+// air beyond 10 km). A cell whose altitudes lie on one plane is not held for it: the wide triangles are that plane.
+//
 // When: a cell comes in (it is shown once placed, with its fade-in), the grid that draws it changes (the eye moved, a zoom), or the relief under
 // it does. Never more than FEET_MS of the page a frame, the nearest first; nothing at all while nothing changes. How a foot moves: it glides over
 // FEET_GLIDE_MS — as the ground's own new heights fade in — unless it moves by less than a pixel.
@@ -24,6 +28,10 @@ export const FEET_QUIET_MS = 300;
 const FINEST = 2;
 /** feet closer than this to where they are: left [m] */
 const SAME_M = 0.25;
+/** the first grid that the IGN's own altitudes do not suit (153 m between nodes) */
+const OWN_UNDER = 4;
+/** altitudes this close to one plane [m]: its cell left as it is */
+const FLAT_M = 1.5;
 
 const FLAGS = RecordFlag.GroundKnown << 24;
 
@@ -41,13 +49,16 @@ export interface FeetCell {
   key: string;
   origin: { lat: number; lon: number };
   words: Uint32Array;
-  /** the records uploaded again; `first`: for the first time */
+  /** the records uploaded again; `first`: for the first time (never for a cell whose buildings all have an altitude: shown already) */
   write: (words: Uint32Array, first: boolean) => void;
 }
 interface Held extends FeetCell {
   f32: Float32Array;
   /** the records without an altitude of their own */
   unknown: number[];
+  /** the records placed here — those, then the ones with an altitude —, and these ones' altitudes, NaN for the others */
+  moves: number[];
+  own: Float32Array;
   /** [rad] a metre east, a metre north; its corners [rad] */
   dLon: number;
   dLat: number;
@@ -61,7 +72,8 @@ interface Held extends FeetCell {
   glide: { from: Float32Array; to: Float32Array; k: number; last: number } | null;
 }
 
-/** each building's foot [m over the ellipsoid], one at a time; the feet of `unknown` in order */
+/** each building's foot [m over the ellipsoid], one at a time; the feet of `unknown` in order — `own`, its altitude if it has one: kept as long
+ *  as the grid that draws it there suits it */
 export function* feetOf(
   f32: Float32Array,
   words: Uint32Array,
@@ -71,6 +83,7 @@ export function* feetOf(
   dLon: number,
   grids: readonly DrawnGrid[],
   node: NodeHeight,
+  own: Float32Array | null = null,
 ): Generator<undefined, Float32Array> {
   const memo = new Map<number, number>();
   const out = new Float32Array(unknown.length);
@@ -90,6 +103,14 @@ export function* feetOf(
       w = (sides >>> 16) * 0.1,
       c = Math.cos(a),
       s = Math.sin(a);
+    if (own && !Number.isNaN(own[n]!)) {
+      const k = drawnGrid(grids, la0 + nn * dLat, lo0 + e * dLon);
+      if (k >= 0 && grids[k]!.level < OWN_UNDER) {
+        out[n] = own[n]!;
+        yield;
+        continue;
+      }
+    }
     let low = Number.POSITIVE_INFINITY;
     for (const [x, y] of [
       [0, 0],
@@ -105,6 +126,33 @@ export function* feetOf(
   return out;
 }
 
+/** whether nothing of a cell moves under the grid of a level: its buildings all on their own altitudes */
+const atHome = (c: Held, level: number) => !c.unknown.length && level >= 0 && level < OWN_UNDER;
+
+/** whether a cell's altitudes lie on one plane, FLAT_M off it at most (least squares) */
+export function oneplane(words: Uint32Array): boolean {
+  const f = new Float32Array(words.buffer, words.byteOffset, words.length),
+    n = words.length / RECORD_WORDS;
+  if (n < 1) return true;
+  let [e, m, z] = [0, 0, 0];
+  for (let o = 0; o < f.length; o += RECORD_WORDS) (e += f[o]!), (m += f[o + 1]!), (z += f[o + 2]!);
+  (e /= n), (m /= n), (z /= n);
+  let [ee, em, mm, ez, mz] = [0, 0, 0, 0, 0];
+  for (let o = 0; o < f.length; o += RECORD_WORDS) {
+    const x = f[o]! - e,
+      y = f[o + 1]! - m,
+      h = f[o + 2]! - z;
+    (ee += x * x), (em += x * y), (mm += y * y), (ez += x * h), (mz += y * h);
+  }
+  const det = ee * mm - em * em,
+    flat = det > 1e-6 * (ee + mm) ** 2;
+  const a = flat ? (ez * mm - mz * em) / det : 0,
+    b = flat ? (mz * ee - ez * em) / det : 0;
+  for (let o = 0; o < f.length; o += RECORD_WORDS)
+    if (Math.abs(f[o + 2]! - z - a * (f[o]! - e) - b * (f[o + 1]! - m)) > FLAT_M) return false;
+  return true;
+}
+
 export class FarFeet {
   private cells = new Map<string, Held>();
   /** `to`: its feet all known, to be written */
@@ -117,15 +165,23 @@ export class FarFeet {
 
   constructor(private clock: () => number = () => performance.now()) {}
 
-  /** whether a cell's records need a foot (some without an altitude of their own) */
-  static needed(words: Uint32Array): boolean {
+  /** whether some of a cell's records have no altitude of their own: not shown before they are placed */
+  static missing(words: Uint32Array): boolean {
     for (let o = 6; o < words.length; o += RECORD_WORDS) if (!(words[o]! & FLAGS)) return true;
     return false;
   }
+  /** whether a cell's records need a foot: some without an altitude, or altitudes that are not one plane's */
+  static needed(words: Uint32Array): boolean {
+    return FarFeet.missing(words) || !oneplane(words);
+  }
 
   add(c: FeetCell) {
-    const unknown: number[] = [];
-    for (let i = 0; i < c.words.length / RECORD_WORDS; i++) if (!(c.words[i * RECORD_WORDS + 6]! & FLAGS)) unknown.push(i);
+    const unknown: number[] = [],
+      known: number[] = [];
+    for (let i = 0; i < c.words.length / RECORD_WORDS; i++) (c.words[i * RECORD_WORDS + 6]! & FLAGS ? known : unknown).push(i);
+    const f32 = new Float32Array(c.words.buffer, c.words.byteOffset, c.words.length);
+    const moves = [...unknown, ...known];
+    const own = Float32Array.from(moves, (i, n) => (n < unknown.length ? Number.NaN : f32[i * RECORD_WORDS + 2]!));
     const far = fromCell(c.origin, 1000, 1000);
     const dLat = rad(far.lat - c.origin.lat) / 1000,
       dLon = rad(far.lon - c.origin.lon) / 1000;
@@ -135,8 +191,7 @@ export class FarFeet {
     );
     this.cells.set(c.key, {
       ...c,
-      f32: new Float32Array(c.words.buffer, c.words.byteOffset, c.words.length),
-      ...{ unknown, dLat, dLon, corners, placed: false, due: 1, levels: -1, glide: null },
+      ...{ f32, unknown, moves, own, dLat, dLon, corners, placed: !unknown.length, due: 1, levels: -1, glide: null },
     });
     this.idle = false;
   }
@@ -203,7 +258,8 @@ export class FarFeet {
     if (last > this.seen) {
       for (const ch of changes) {
         if (ch.seq <= this.seen) continue;
-        for (const c of this.cells.values()) if (c.placed && this.under(c, ch)) (c.due = t0 + FEET_QUIET_MS), (this.idle = false);
+        for (const c of this.cells.values())
+          if (c.placed && !atHome(c, c.levels) && this.under(c, ch)) (c.due = t0 + FEET_QUIET_MS), (this.idle = false);
       }
       this.seen = last;
     }
@@ -216,7 +272,8 @@ export class FarFeet {
       for (const c of this.cells.values())
         if (c.placed && !c.due) {
           const levels = this.levelsOf(c, grids);
-          if (levels < 0 || levels !== c.levels) (c.due = t0), (this.idle = false);
+          if (atHome(c, levels) && atHome(c, c.levels)) c.levels = levels;
+          else if (levels < 0 || levels !== c.levels) (c.due = t0), (this.idle = false);
         }
     }
     if (this.idle || !node || !grids.length) return;
@@ -272,7 +329,7 @@ export class FarFeet {
         this.counts.jobs++;
         this.job = {
           cell: best,
-          run: feetOf(best.f32, best.words, best.unknown, best.origin, best.dLat, best.dLon, grids, node),
+          run: feetOf(best.f32, best.words, best.moves, best.origin, best.dLat, best.dLon, grids, node, best.own),
           levels: this.levelsOf(best, grids),
           to: null,
         };
@@ -294,8 +351,8 @@ export class FarFeet {
     return ch.lon1 - turn >= lo0 && ch.lon0 - turn <= lo1 && ch.lat1 >= la0 && ch.lat0 <= la1;
   }
   private put(c: Held, at: (n: number) => number) {
-    for (let n = 0; n < c.unknown.length; n++) {
-      const o = c.unknown[n]! * RECORD_WORDS;
+    for (let n = 0; n < c.moves.length; n++) {
+      const o = c.moves[n]! * RECORD_WORDS;
       c.f32[o + 2] = at(n);
       c.words[o + 6] = c.words[o + 6]! | FLAGS;
     }
@@ -309,7 +366,7 @@ export class FarFeet {
       c.write(c.words, true);
       return;
     }
-    const from = Float32Array.from(c.unknown, (i) => c.f32[i * RECORD_WORDS + 2]!);
+    const from = Float32Array.from(c.moves, (i) => c.f32[i * RECORD_WORDS + 2]!);
     let most = 0;
     for (let n = 0; n < to.length; n++) most = Math.max(most, Math.abs(to[n]! - from[n]!));
     if (most < SAME_M) return;

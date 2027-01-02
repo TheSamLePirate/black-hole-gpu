@@ -246,6 +246,12 @@ export class TerrainZoom {
     this.sight = new ZoomSight(device);
   }
 
+  /** its heights as the last frame drew them, and how much of them shows over the coarser ground (0 … 1); null: none (tree-feet.ts) */
+  shown(): { window: TerrainWindow; heights: GPUBuffer; share: number } | null {
+    const P = this.place;
+    if (!P.window || !this.made || !this.ready) return null;
+    return { window: P.window, heights: this.made.heights[P.slot], share: (P.old ? 1 : 1 - P.share) * (1 - P.gone) };
+  }
   get ready() {
     return !!this.pipe && !!this.sunPipe;
   }

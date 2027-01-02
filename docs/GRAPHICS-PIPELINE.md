@@ -282,6 +282,14 @@ programme, ni tampon de plus ; le plan par carré (`farCell`, composantes w) ne 
 (`waits`, compté dans `missing`). Processeur : 0,7 ms par image au plus avant le dernier bâtiment commencé, rien quand rien ne change ; un
 film pose tout avant son image. Mesuré (M1 Max, 1 200 px, 60 images/s, même page, en alternance) : −0,17 ms à Zermatt (A/A −0,34), +0,02 ms
 à Naples (A/A +0,04).
+Depuis le 2 janv., ceux de l'IGN aussi, mais seulement là où le sol a un nœud tous les 153 m ou plus (`OWN_UNDER`) ; un carré dont les altitudes tiennent
+sur un plan à 1,5 m près n'est pas tenu (`oneplane`). Les nœuds lus sont ceux du sol nu : sans le sursol de l'IGN (I6).
+**Le pied des arbres lointains (2 janv. 2027)** : passe « trees' feet » (C5d). Un arbre au-delà de la grille à 9,5 m a sa hauteur réécrite, dans le mot même du décor,
+d'après les triangles dessinés à sa distance (nœuds de `TABLE_TERRAIN`, fondu des cuissons, glissement d'une grille à l'autre, grille du zoom) : le tri, les
+mandataires, l'ombre et le traceur lisent les mêmes mots. Près, la page remet les mots du relevé quand la grille à 9,5 m avance ; sol tracé ou levier éteint : tous remis.
+**Le tronc lointain (2 janv. 2027)** : une plaque de deux triangles tournée vers l'œil dans les deux éventails lointains (`trunkPlate`, partie 5), là où le tronc fait un pixel de
+large ; 24 → 30 et 18 → 24 sommets. Mesuré (M1 Max, 1 500 px, 30 images/s, même page, en alternance) : image −0,07 ms à Yosemite (A/A −0,03), +0,03 au
+zoom (0,15), −0,10 à Chamonix (0,02), +0,04 à Étretat (0,48) ; la passe de visibilité +0,11 au plus (−0,03).
 **Deux attentes retirées (RV8, 5 déc.), en jeu comme en film** : une cellule de la couche lointaine évincée pour une plus proche alors
 qu'elle est encore voulue est tenue pour refusée pour le budget (`building-far.ts` `put`, compteur `evictedWanted`) au lieu de rester
 « manquante » jusqu'au recensement suivant (2 s) ; la scène proche n'est refaite pour le niveau d'une piste que si ce niveau touche son
@@ -2041,6 +2049,7 @@ R reconstruction/sortie, S ombres/sondes amorties, Z hors budget (diagnostic, ch
 | C4 | `earth horizons` | `earth-horizons.ts:417` | `bake`, une bande par frame (1,5 ms) | niveaux 4–6 du cache | → `TABLE_EARTH_HORIZON` → traceur | S |
 | C5 | `earth shore` | `earth-shore.ts` `bake`, `startField`, `sweeps` | `seeds`, `flood` ×9 (pas 128 … 1, puis 1), `finish` — distance au rivage sur toute la fenêtre par inondation de sauts, en mètres vrais (cos φ d'est en ouest depuis le 11 nov.) (PLAN-MER-WEBGPU L4) ; puis, avec une houle (L1, `earth-swell.ts`) : `swellInit` (profondeur de Dean, k(h), bords : phase du niveau plus grossier ou onde plane du large), `swellSweep` ×48 en tuiles 16² (16 par image, 3 images), `swellFinish` (φ, gain) | niveaux 2 à 6 (nœuds 9,6, 38, 153, 611, 2 446 m ; ±1,2 à ±314 km — le niveau 2 depuis le 11 nov. ; « 6,1 à 390 m » écrit avant était faux), un niveau à la fois, le plus grossier d'abord, quand sa fenêtre, ses hauteurs ou la clé de la houle (direction 5°, période 0,5 s, ancre) changent ; `shoreWash`, `shoreSwellOn` | → `TABLE_SHORE` → traceur (lavis ; profil de Dean, `seaDepthAt`) ; → `TABLE_SWELL` → traceur (`seaSwellAt` : crêtes réfractées, déferlement, lavis cadencé, `seaShade`) | W |
 | — | (hors image) `tree impostor bake`, `tree impostor down` | `vegetation/tree-impostors.ts` `TreeImpostors.run` | rendu `vs`/`fs` des 12 arbres de `vegetation/tree-model.ts` (64 vues chacun, 128² par vue), puis `tree canopy bake` (`vsTop` : 2 tuiles de canopée de 64 m vues du dessus, V1), puis `down` 2 × 2 dans les niveaux 0 à 4 des 24 couches des arbres et 0 à 9 des 4 couches de canopée | une fois, au premier dessin de la forêt (`sceneryRaster` créé **et une scène de décor active** — depuis le 9 déc. 2026 ; avant, même décor off) ; mesures antérieures à B10, périmées, 778 ms sur kerr-mini le 9 déc. (sonde `forest-impostors`, worktree reglages-machines) ; 523 ms sur kerr-mini, 211 ms sur le M1 Max (sonde `forest-impostors`, 11 nov., commit de ce lot) | → `tree impostors` : rgba8 512² × 28 couches (albédo 0–11, surface 12–23, canopée 24–27), 10 mips, ~39 Mo — **alloué à la première cuisson seulement** (avant : un texel par couche, `tree impostors (placeholder)`, les bind groups refaits à l'échange — PLAN-REGLAGES-MACHINES M2, la mémoire de l'iPad ; avant le 9 déc. 2026 : dès le démarrage, même décor off) → traceur groupe 0 binding 50 (`impTex`, si ≥ 38 textures) → `sceneryTreeLite` (C18 `earth lite`) au-delà de 200 m (PLAN-VEGETATION-V2 V2c) et `canopyTile` (matériau du sol, forêt au-delà de 1,5 km, V1) | — |
+| C5d | `trees' feet` (2 janv. 2027) | `src/system/tree-feet.ts` ; `renderer.ts treeGroundNow` | deux noyaux : `feet` (un mot d'arbre : sa place sur chaque grille par l'uniforme de la page, la hauteur des triangles, 22 bits réécrits) puis `blocks` (le plus bas et le plus haut de chaque bloc de 8 × 8) | le sol dessiné a changé : grille déplacée, cuisson, fondu, grille du zoom, marée. Une tranche de 400 000 cases par image ; la forêt entière à son arrivée et pour un film. Rien en vue fixe. Levier `renderer.treeFeetOn` | `TABLE_TERRAIN`, `TABLE_TERRAIN_PREV`, `terrain zoom heights` → tampon du décor → C6a, C6b, C6e, traceur. Mesuré (M1 Max, Yosemite, 3,2 M de cases) : tranche 0,165 ms (médiane), 0,201 (pire de 81) ; entière 0,80 ms (pire 0,85) ; image +0,77 ms une fois (A/A −0,26). Uniforme : 192 octets | V |
 | C6a | `scenery raster cull` | `scenery-raster.ts:967` | cull, clampDraws, cullBoxes, clampBoxes ; **`farCull`** (PLAN-J8 J8-4 : la couche lointaine, allumée par défaut depuis la décision de Sam du 16 nov. — `renderer.farBuildingsOn` — ; ses paramètres `far buildings params` 32 o — réserve, masque mesuré le long du couloir de la scène (`farMaskD`), seuil du quad, feuille, marque, région — ; ses enveloppes écrivent le code raster du maillage et leurs matériaux, négatifs, dans le g de la visibilité (`farMat` → `terrainRasterFar`, `terrainRasterFarMat` ; les couleurs `farRoofAlbedo`/`farWallAlbedo` dans l'ombrage, PLAN-J8 J8-A ; **G5 2ᵉ lot** : un bâtiment teinté — sélection SIG ou jointure d’une couche (3ᵉ lot : `BuildingPaint`, la sélection par-dessus) — porte sa couleur dans le dernier mot de son enregistrement, réservé jusque-là — bit 31 et couleur 3-3-2, `BuildingFar.applyTint`/`farTintWord`, réécrit au retour de sa cellule — : `farMat` met alors ses matériaux à 15 et la couleur à la place de la graine, `farTint` la rend ; une lecture de mot de plus par sommet, coût non mesuré ; **correctif du même lot** : sans masque — `maskR` 0, les bâtiments de la scène laissés aux cellules —, plus de bande de dispersion de 300 m autour du centre de la scène : elle effaçait les bâtiments lointains à 0–300 m de ce centre tant que la scène n'avait pas suivi l'œil, dessinés par personne — e2e `gis-buildings`, 4 passes sur 5) : les enregistrements de la réserve GPU de 72 Mio (24 jusqu'au 16 nov., décision de Sam « ok 72 ») — `far buildings records`, blocs de 256, `far buildings blocks`, `far buildings cells` —, triés au pixel, la scène proche exclue ; son dessin `farVs`/`farQuadVs` + `meshFs` dans la visibilité ; **les lampadaires lointains** (PLAN-J8 J8-L, `street-far.ts` : `far lamps params/records/blocks/cells`, 262 144 lampadaires au plus, les cellules « rue » dans 12 km) : `farLampCull` (dans cette passe : ceux du champ, hors de la portée gardée par la scène autour de son centre — `lampReachM` de `scenery-worker.ts`, 1,5 km sauf plafond ; avant le 16 nov. ~23:00 UTC 1,5 km autour de l'œil —, dans 12 km, le dernier sixième tramé — `far lamps list/draws`) puis `farLampVs` + `farFs` dans la visibilité en indirect, la nuit seulement ; **les voitures lointaines** de même (`farCarCull`, `farCarVs` — `far cars records/blocks/list/draws`, 524 288 au plus, roulant à l'horloge du jeu ; hors de la portée gardée des voitures de la scène, `trafficReachM`, 3 km sauf plafond), **de jour aussi** : leur caisse (la boîte de 4,4 × 1,8 m des proches, 36 sommets, peinte comme elles), sous un demi-pixel écartées ; la nuit un point (6 sommets) ; **les cellules de maillage proches** (PLAN-J8 J8-8 lot (2), levier `renderer.nearCellsOn`, allumé par défaut depuis la décision de Sam du 17 nov. 2026 : `near-meshes.ts`, kerr-mesh-v1) : `nearCellVs` + `meshFs` dans la visibilité, un seul dessin sur les blocs de triangles utilisés (`near mesh cells vertices/triangles/blocks/frames`, 128 Mio), leur feuille vers leurs enregistrements — lot (2b) : une région de 48 Mio au bout du tampon `scenery` (`EarthScenery.setRegion`, gardée d'une scène à l'autre de même taille ; son dernier vec4 la décrit), lue par `rasterBuilding` (`nearCellFrame` : le point ramené dans le repère de la cellule) — le matériau exact du proche sans liaison de plus ; **PLAN-GIS-VIEWER-AAA G5 (5 déc. 2026)** : la feuille d'un pixel ramenée à son bâtiment (cellule, rang : `NearMeshes.buildingOfLeaf`, depuis le `geomOffset` de la scène gardé à l'envoi), et **la teinte d'un bâtiment choisi** (sélection, jointure d’une couche — 3ᵉ lot) écrite dans ses enregistrements de la région — couleur des murs (3ᵉ vec4 de chaque feuille) et du toit (après ses arêtes), le mot packé et l'égout gardés —, réécrite quand sa cellule revient : aucune passe, liaison ni lecture de plus (coût GPU nul par construction, non mesuré) ; lot (3) : `nearCellShadowVs` dans la carte d'ombre des bâtiments et les cascades du relief ; lot (4) : levier allumé, la scène laisse ses bâtiments BD TOPO (et OSM dans la boîte de la BD TOPO) aux cellules et à la couche lointaine, celle-ci n'étant plus masquée que par les cellules résidentes (vu ce Mac, Toulon : 0 bâtiment dans la scène, 125 715 laissés ; 22,6 ms contre 22,5) ; la couche lointaine effacée sur leurs cellules (`farCull`/`farShadowVs` : la part du repère à −1) ; mesuré ce Mac (Toulon, 15 cellules, 541 151 triangles, la scène sans ses bâtiments) : 21,4 ms contre 22,5 avec ceux de la scène — un regard, pas un A/B ; mesuré (kerr-mini, Paris de nuit, 16 nov.) : 57,8 ms avec, 58,1 sans — dans le bruit ; sans le tri, +3,4 ms, `farShadowVs` dans la couche des bâtiments de la carte d'ombre) ; **`benchCull`** (PLAN-J8 J8-0 (c) : le banc d'enveloppes, outil de mesure, éteint sauf `renderer.envelopeBench` — dans la même passe ; son dessin `benchVs`/`meshFs` dans la visibilité, `benchShadowVs` dans la couche des bâtiments de la carte d'ombre) | décor présent, raster primaire | BVH du décor, `sunU` → `draws` indirects + `lists` | V |
 | C6b | `terrain raster visibility` | `terrain-raster.ts:600` (`encodeTerrainRasterVisibility` `renderer.ts:10290`) | **rendu** : patch `terrainVs/Fs`, anneaux `ringFs`, **le sol au-delà du dernier anneau, `farVs/farFs` (23 déc. 2026 : 320 azimuts × 128 distances autour de la caméra, du bord du dernier anneau à l'horizon d'un sommet de 9 km ; hauteurs de la cuisson, filtrées au pas de la grille ; `terrainFarFrame`, absent quand il n'est pas à l'écran ; il remplace la marche du relief de `main`, `renderer.farGround` le levier de mesure)**, proxies d'arbres, boîtes, maillages de bâtiments ; **seconde cible `terrain raster motion`** (`rgba16float`, PLAN-J1 J1-2, 10 nov.) : le mouvement sur l'image depuis l'image précédente des maillages mobiles du décor et, **depuis le 12 nov. (V2e, F1), des houppiers que le vent balance** (`proxyFs`, leur position à l'horloge d'avant par la caméra d'avant ; forest.wgsl `forestSway` : vent de surface, ≤ 2 % de la hauteur, ≤ 0,5 m, éteint de 300 à 500 m ; le traceur le lit par `P.scenery[7]`, le raster par `sc.misc.yzw` ; la carte d'ombre des arbres reste immobile) (voitures — cinq silhouettes depuis VB3, 17/11 : `car-shapes.ts`, leur verre `CAR_GLASS_BIT` ; VB4, 17/11 : les voitures garées des places des cellules « rue », lues du cache par le worker du décor dans 900 m, à l'arrêt, feux éteints, `renderer.parkedCarsOn` ; VB5b, 17/11 : chaque feu vu le long de son faisceau — un phare de l'avant, son cœur dans l'axe, un feu arrière de l'arrière —, sa part de lumière dans la fraction du tag, le quad fermé de l'autre côté — `carAhead` ; RP7, 17/11 : au-delà de la scène, les tabliers des ponts des cellules « rue » tirés par le chemin des voitures lointaines (`farCarVs`, une dalle de béton par segment de tablier) ; RP2, 17/11 : en France, les routes de la scène dans 2,5 km lues des cellules « rue » du cache — axe et largeur BD TOPO — au lieu d'OMT, `cellRoadsOn` ; VB5a, 17/11 : les lampadaires proches à 12 sommets — mât, potence élargie vers le haut de l'écran (`LAMP_ARM_BIT`), tête — en trois formes, `lampShape` —, pales — leur point à l'horloge et par la caméra d'avant, `meshVs`), z 1 où donné, z 2 une voiture ramenée par sa boucle (saut > ¼ d'image : sans historique) ; effacée à 0, lue par `temporal` et `taau` ; **copiée en fin d'image** (copie non chronométrée avant la soumission, `renderer.keepMotion`, ~9 Mo à 1440×810, seulement si `sceneryRaster.motionOn`) dans `motion, the frame before` (même taille, lue à l'image suivante : désoccultations) | raster primaire, fenêtre du cache prête, ≤ 4,19 Mpx | maillages, `TABLE_TERRAIN`, décor → **distance rgba32f W×H** (r sol, g id d'instance, b surface la plus proche, a code·2¹⁸ + normale) ; **identité `r32uint` W×H** (`terrain raster identity`, PLAN-J1 J1-2, 12 nov. : objet 20 bits | génération 12 bits — la publication du décor, `sc.ident.x` —, 0 rien ; écrite par les proxies d'arbres et les maillages de bâtiments, 0 par le sol, laissée par les boîtes et marques ; lue par `renderer.surfaceAt` ; **depuis G5 2ᵉ lot (PLAN-GIS-VIEWER-AAA, 5 déc. 2026)** les bâtiments lointains y écrivent leur enregistrement de la réserve + 1 (`farFs`, `farSurfaceId` : 20 bits bas en objet, le 21ᵉ dans la génération — les générations 0xFFE et 0xFFF leur sont gardées, celles du décor et de l'appareil bouclent en dessous, `surface-id.ts`), lu par `renderer.buildingOf`/`buildingGrid` vers (cellule, rang) — `BuildingFar.buildingOfRecord`) ; **profondeur `depth32float` gardée** (Z inversé, `depthStoreOp: "store"` depuis le 12 nov. ; lue par `surfaceAt(…, true)`) ; ~~**mouvement analytique du rigide**~~ (`renderer.rigidMotionOn`, éteint, jamais lu) **retiré le 13 nov.** (PLAN-J2 J2-8 : ses entrées `terrainVsMot`/`terrainFsMot`/`ringFsMot`, les champs `pd/pr/pu/pf` — l'uniforme du terrain 13 → 9 vec4 —, le `rigidMotion` du décor) | V ; **les anneaux reconstruits au CPU à chaque pas de fenêtre** (`drawRing`) : sommets écrits au seul changement de niveau, découpe par boîtes (`ringCut`), tableau réutilisé — 393–425 → 326 ms sur un vol J0 (14 nov.) ; **le patch et les anneaux tirés par blocs, ceux du champ seulement (23 déc. 2026, `terrain-cull.ts`)** : chaque maillage rangé en 16 × 16 blocs, écartés au CPU (`blocksSeen`, ≈ 0,03 ms par maillage) quand ils sont hors d'un plan de l'image, sol supposé entre −700 et 9 300 m ; ils partaient à 360° à chaque image. Qualité « Jeu », M1 Max chaud : 2,60 → 2,08 ms à l'aéroport de Nice, 1,73 → 1,23 à la côte ; RTX 4060 (1366 × 768), aéroport : 0,49 à 0,80 → 0,30. Levier `terrainRaster.cullOn`, `drawnIndices`/`allIndices` |
 | C6b-2 | `terrain zoom grid` (1ᵉʳ janv. 2027, lot Z1 de [l'étude du zoom](ETUDE-ZOOM-2027-01-01.md)) | `src/system/terrain-zoom.ts` ; cuisson `terrain-cache.ts bakeApart` ; tirée dans C6b et dans l'ombre du relief | la cuisson du cache (C3), **le même pipeline** ; deux pipelines de rendu à elle (`terrain zoom grid`, `terrain zoom grid from the Sun`), d'un module à part : celui du sol dont seule `levelHeight` est remplacée (`zoomRasterShader`) — ni le traceur, ni l'éclairage du sol, ni le module du sol ne changent | champ vertical sous 15° (jusqu'à 20° une fois là), sol visé plus loin que l'anneau à 38 m et dans l'anneau à 611 m, patch au niveau 3 ou plus fin. **Rien n'existe avant le premier zoom** : pipelines asynchrones, tampons (≈ 3 Mo, et jusqu'à 1,5 Mo d'indices pour chacun des deux anneaux du dessous) créés alors ; les siens rendus après 60 s sans zoom. Posée là où le sol grossier remplit le plus de l'image (`terrain-zoom-sight.ts` : neuf lignes des distances de C6b copiées toutes les 200 ms, champ étroit seulement, `zoom sight`, ≈ 0,2 Mo). Cuite quand elle se déplace (ce lieu à plus de 32 mailles de son milieu) ou que ses tuiles changent ; fondu de 800 ms. Levier : `renderer.terrainZoomOn`. **Mesuré** le 1ᵉʳ janv. 2027 (M1 Max, Nominal, `ab09fd56e`, vue figée, 1 500 px de large, 60 images/s, neuf allers-retours éteint/allumé/éteint dans le même lancement) : passes de terrain −0,20 ms au Cervin (A/A −0,07) et +0,14 ms au Teton (A/A −0,16) ; image entière +0,3 ms aux deux, dans le bruit (quartiles −0,5 à +0,7) ; une cuisson ≈ 0,3 ms, aucune tant que la vue ne bouge pas. kerr-mini non mesuré | relevés (atlas), `TABLE_TERRAIN` des niveaux 4 et 5 (son bord) → hauteurs à elle (jamais relues par le processeur : le contact ne la connaît pas) → profondeur et code de sol 8 (rang 7, pas 0) dans la cible du raster | R |
@@ -3318,9 +3327,9 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2027-01-01T23:02:20Z sur `46f7d7c92` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2027-01-02T02:01:25Z sur `d2f9c59fc` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
-**188 sites de création de pipeline** (128 rendu, 60 calcul, dont 144 asynchrones) et 75 `createShaderModule` dans 58 fichiers ; **74 programmes WGSL** (37 fichiers .wgsl, 37 chaînes dans le TypeScript) ; **88 libellés de passes** du profileur GPU (+ 23 sites à libellé dynamique).
+**189 sites de création de pipeline** (128 rendu, 61 calcul, dont 145 asynchrones) et 76 `createShaderModule` dans 59 fichiers ; **75 programmes WGSL** (37 fichiers .wgsl, 38 chaînes dans le TypeScript) ; **89 libellés de passes** du profileur GPU (+ 23 sites à libellé dynamique).
 
 #### A.1 Sites de création de pipeline, par fichier
 
@@ -3378,6 +3387,7 @@ _Généré le 2027-01-01T23:02:20Z sur `46f7d7c92` (arbre de travail). Ne pas é
 | `src/system/gtao.ts` | 0 | 1 | 1 | 1 |
 | `src/system/hd-maps.ts` | 1 | 0 | 1 | 1 |
 | `src/system/lite-tiles.ts` | 0 | 1 | 1 | 1 |
+| `src/system/tree-feet.ts` | 0 | 1 | 1 | 1 |
 | `src/system/warp-grid.ts` | 0 | 1 | 1 | 1 |
 | `src/telescope/deep-sky-pass.ts` | 1 | 0 | 1 | 1 |
 | `src/traffic/light-renderer.ts` | 1 | 0 | 1 | 1 |
@@ -3438,18 +3448,18 @@ _Généré le 2027-01-01T23:02:20Z sur `46f7d7c92` (arbre de travail). Ne pas é
 | `src/noise3d.ts:359` | render async | — | `vs`, `fs` |
 | `src/noise3d.ts:365` | compute async | — | — |
 | `src/noise3d.ts:369` | compute async | — | — |
-| `src/renderer.ts:2051` | compute async | — | `main` |
-| `src/renderer.ts:2058` | compute async | — | `lut` |
-| `src/renderer.ts:2090` | compute async | `trace env general` | `env` |
-| `src/renderer.ts:2254` | render async | — | `vs`, `fs` |
-| `src/renderer.ts:2262` | compute async | — | — |
-| `src/renderer.ts:2300` | compute async | — | — |
-| `src/renderer.ts:8438` | compute async | — | `ep` |
-| `src/renderer.ts:9468` | compute async | `earth water: tiles` | — |
-| `src/renderer.ts:14295` | compute async | `cloudShadow` | `cloudShadow` |
-| `src/renderer.ts:14378` | compute async | `cloudLightVolume` | `cloudLightVolume` |
-| `src/renderer.ts:14461` | compute async | `skyAmbient` | `skyAmbient` |
-| `src/renderer.ts:17915` | compute async | `precision probe` | `probe` |
+| `src/renderer.ts:2052` | compute async | — | `main` |
+| `src/renderer.ts:2059` | compute async | — | `lut` |
+| `src/renderer.ts:2091` | compute async | `trace env general` | `env` |
+| `src/renderer.ts:2255` | render async | — | `vs`, `fs` |
+| `src/renderer.ts:2263` | compute async | — | — |
+| `src/renderer.ts:2301` | compute async | — | — |
+| `src/renderer.ts:8440` | compute async | — | `ep` |
+| `src/renderer.ts:9473` | compute async | `earth water: tiles` | — |
+| `src/renderer.ts:14300` | compute async | `cloudShadow` | `cloudShadow` |
+| `src/renderer.ts:14383` | compute async | `cloudLightVolume` | `cloudLightVolume` |
+| `src/renderer.ts:14466` | compute async | `skyAmbient` | `skyAmbient` |
+| `src/renderer.ts:17953` | compute async | `precision probe` | `probe` |
 | `src/scanner/pass.ts:261` | compute async | `scanner` | `scan` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/sea/near-sea.ts:573` | compute async | — | — |
@@ -3509,41 +3519,41 @@ _Généré le 2027-01-01T23:02:20Z sur `46f7d7c92` (arbre de travail). Ne pas é
 | `src/system/earth-maps.ts:307` | render async | `the Earth` | `vs`, `entry` |
 | `src/system/earth-shore.ts:245` | compute async | — | — |
 | `src/system/earth-shore.ts:272` | compute async | `earth shore bake` | — |
-| `src/system/earth-tiles.ts:1366` | render async | `imagery mips` | `vs`, `fs` |
-| `src/system/earth-tiles.ts:1741` | compute async | — | `main` |
-| `src/system/earth-tiles.ts:1742` | compute async | `bc7 study: a layer` | `main` |
+| `src/system/earth-tiles.ts:1362` | render async | `imagery mips` | `vs`, `fs` |
+| `src/system/earth-tiles.ts:1737` | compute async | — | `main` |
+| `src/system/earth-tiles.ts:1738` | compute async | `bc7 study: a layer` | `main` |
 | `src/system/giant-tile.ts:244` | compute async | `giant tile` | `e` |
 | `src/system/gtao.ts:118` | compute async | — | `gtao` |
 | `src/system/hd-maps.ts:305` | render async | — | `vs`, `entry` |
 | `src/system/horizon-maps.ts:634` | compute async | `horizon bake` | `bake` |
 | `src/system/horizon-maps.ts:635` | compute async | `horizon mips` | `mip` |
 | `src/system/lite-tiles.ts:206` | compute async | `ground` | — |
-| `src/system/scenery-raster.ts:1652` | compute async | — | `cull` |
-| `src/system/scenery-raster.ts:1655` | compute async | — | `clampDraws` |
-| `src/system/scenery-raster.ts:1658` | compute async | — | `cullBoxes` |
-| `src/system/scenery-raster.ts:1661` | compute async | — | `clampBoxes` |
-| `src/system/scenery-raster.ts:1665` | render async | — | `proxyVs`, `proxyFs` |
-| `src/system/scenery-raster.ts:1690` | render async | — | `boxVs`, `boxFs` |
-| `src/system/scenery-raster.ts:1703` | render async | — | `boxMarkVs`, `bridgeMarkFs` |
-| `src/system/scenery-raster.ts:1716` | render async | — | `boxSolidVs`, `meshFs` |
-| `src/system/scenery-raster.ts:1730` | render async | — | `meshVs`, `meshFs` |
-| `src/system/scenery-raster.ts:1746` | render async | — | `shadowVs`, `shadowFs` |
-| `src/system/scenery-raster.ts:1761` | render async | — | `boxShadowVs` |
-| `src/system/scenery-raster.ts:1769` | render async | `envelope bench cull` | `meshShadowVs` |
-| `src/system/scenery-raster.ts:1829` | compute async | — | `benchCull` |
-| `src/system/scenery-raster.ts:1833` | render async | — | `benchVs`, `meshFs` |
-| `src/system/scenery-raster.ts:1844` | render async | — | `benchShadowVs` |
-| `src/system/scenery-raster.ts:1850` | render async | `envelope bench` | `benchQuadVs`, `meshFs` |
-| `src/system/scenery-raster.ts:1965` | compute async | — | `farCull` |
-| `src/system/scenery-raster.ts:1969` | render async | — | `farVs`, `farFs` |
-| `src/system/scenery-raster.ts:1976` | render async | — | `farQuadVs`, `farFs` |
-| `src/system/scenery-raster.ts:1983` | render async | — | `farShadowVs` |
-| `src/system/scenery-raster.ts:2169` | render async | — | `nearCellShadowVs` |
-| `src/system/scenery-raster.ts:2175` | render async | `far lamps draw` | `nearCellVs`, `meshFs` |
-| `src/system/scenery-raster.ts:2312` | render async | — | `farLampVs`, `farFs` |
-| `src/system/scenery-raster.ts:2319` | compute async | — | `farLampCull` |
-| `src/system/scenery-raster.ts:2323` | render async | — | `farCarVs`, `farFs` |
-| `src/system/scenery-raster.ts:2330` | compute async | — | `farCarCull` |
+| `src/system/scenery-raster.ts:1676` | compute async | — | `cull` |
+| `src/system/scenery-raster.ts:1679` | compute async | — | `clampDraws` |
+| `src/system/scenery-raster.ts:1682` | compute async | — | `cullBoxes` |
+| `src/system/scenery-raster.ts:1685` | compute async | — | `clampBoxes` |
+| `src/system/scenery-raster.ts:1689` | render async | — | `proxyVs`, `proxyFs` |
+| `src/system/scenery-raster.ts:1714` | render async | — | `boxVs`, `boxFs` |
+| `src/system/scenery-raster.ts:1727` | render async | — | `boxMarkVs`, `bridgeMarkFs` |
+| `src/system/scenery-raster.ts:1740` | render async | — | `boxSolidVs`, `meshFs` |
+| `src/system/scenery-raster.ts:1754` | render async | — | `meshVs`, `meshFs` |
+| `src/system/scenery-raster.ts:1770` | render async | — | `shadowVs`, `shadowFs` |
+| `src/system/scenery-raster.ts:1785` | render async | — | `boxShadowVs` |
+| `src/system/scenery-raster.ts:1793` | render async | `envelope bench cull` | `meshShadowVs` |
+| `src/system/scenery-raster.ts:1853` | compute async | — | `benchCull` |
+| `src/system/scenery-raster.ts:1857` | render async | — | `benchVs`, `meshFs` |
+| `src/system/scenery-raster.ts:1868` | render async | — | `benchShadowVs` |
+| `src/system/scenery-raster.ts:1874` | render async | `envelope bench` | `benchQuadVs`, `meshFs` |
+| `src/system/scenery-raster.ts:1989` | compute async | — | `farCull` |
+| `src/system/scenery-raster.ts:1993` | render async | — | `farVs`, `farFs` |
+| `src/system/scenery-raster.ts:2000` | render async | — | `farQuadVs`, `farFs` |
+| `src/system/scenery-raster.ts:2007` | render async | — | `farShadowVs` |
+| `src/system/scenery-raster.ts:2193` | render async | — | `nearCellShadowVs` |
+| `src/system/scenery-raster.ts:2199` | render async | `far lamps draw` | `nearCellVs`, `meshFs` |
+| `src/system/scenery-raster.ts:2336` | render async | — | `farLampVs`, `farFs` |
+| `src/system/scenery-raster.ts:2343` | compute async | — | `farLampCull` |
+| `src/system/scenery-raster.ts:2347` | render async | — | `farCarVs`, `farFs` |
+| `src/system/scenery-raster.ts:2354` | compute async | — | `farCarCull` |
 | `src/system/stage0.ts:356` | compute async | `stage 0` | `stage0` |
 | `src/system/stage0.ts:361` | compute async | `stage 0 over` | `stage0Over` |
 | `src/system/terrain-cache.ts:300` | compute async | — | `main` |
@@ -3557,12 +3567,13 @@ _Généré le 2027-01-01T23:02:20Z sur `46f7d7c92` (arbre de travail). Ne pas é
 | `src/system/terrain-raster.ts:1708` | render async | `eots thermal ground` | `thermalVs`, `thermalFs` |
 | `src/system/terrain-raster.ts:1786` | compute async | `stage 0 wire prep` | `wirePrep` |
 | `src/system/terrain-raster.ts:1791` | render async | `stage 0 wire` | `wireVs`, `wireFs` |
-| `src/system/terrain-zoom.ts:266` | render async | `terrain zoom grid` | `terrainVs`, `ringFs` |
-| `src/system/terrain-zoom.ts:274` | render async | `terrain zoom shadow` | `terrainSunVs` |
+| `src/system/terrain-zoom.ts:272` | render async | `terrain zoom grid` | `terrainVs`, `ringFs` |
+| `src/system/terrain-zoom.ts:280` | render async | `terrain zoom shadow` | `terrainSunVs` |
 | `src/system/thermal-view.ts:295` | render async | `eots target mesh` | `meshVs`, `meshFs` |
 | `src/system/thermal-view.ts:319` | render async | `eots hot spots` | `hotVs`, `hotFs` |
 | `src/system/thermal-view.ts:355` | render async | `eots composite` | `fullVs`, `compositeFs` |
 | `src/system/thermal-view.ts:684` | render async | `eots inset` | `fullVs`, `insetFs` |
+| `src/system/tree-feet.ts:304` | compute async | `trees` | — |
 | `src/system/warp-grid.ts:133` | compute async | — | — |
 | `src/telescope/deep-sky-pass.ts:480` | render async | — | `vsDeepSky`, `fsDeepSky` |
 | `src/traffic/light-renderer.ts:40` | render async | — | `vs`, `fs` |
@@ -3584,10 +3595,10 @@ _Généré le 2027-01-01T23:02:20Z sur `46f7d7c92` (arbre de travail). Ne pas é
 
 | source | lignes | points d'entrée |
 |---|---:|---|
-| `src/shaders/trace.wgsl` | 21005 | 17 entrées : cloudLightVolume, aerial, lut, main, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
+| `src/shaders/trace.wgsl` | 21020 | 17 entrées : cloudLightVolume, aerial, lut, main, shadeMark, shadeLiteFinish, shadeWaterFinish, shadeLiteLight, shadeLite, skyFill, shadeWater, clouds, skyAmbient, cloudShadow, env, probe, shadeStars |
 | `src/shaders/ship.wgsl` | 3975 | 48 entrées : envCopy, envDown, envGGX, envSH, ctlVs, depthVs, depthCutVs, depthCutFs, shadowCutVs, shadowCutFs, vs, deckVs, mirrorVs, shadowVs, seaShadowVs, seaShadowFs, fs, hullDepthVs, hullDepthFs, ownMaskFs, plumeVs, plumeFs, glowVs, glowFs, distVs, distFs, sheathVs, sheathFs, trailVs, trailFs, lampVs, lampFs, compVs, compFs, fsCabin, fsCabinGlass, fsHud, tvVs, tvFs, tvSkyVs, tvSkyFs, fsJetGlass, motionVs, motionCutVs, motionCutFs, motionFs, composeColor, composeSurface |
 | `src/shaders/post.wgsl` | 1511 | 18 entrées : gatherH, atrous, beamH, beamV, polgrid, resolve, down, downShip, dof, flareMeter, up, meter, stars, motionBlur, temporal, occlusion, cloudTemporal, taau |
-| `src/system/scenery-raster.ts:230` | 1310 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
+| `src/system/scenery-raster.ts:247` | 1317 | 31 entrées : cull, cullBoxes, clampBoxes, shadowVs, shadowFs, proxyVs, proxyFs, boxVs, boxFs, bridgeMarkFs, boxMarkVs, boxShadowVs, meshShadowVs, meshVs, meshFs, boxSolidVs, benchCull, benchQuadVs, benchVs, benchShadowVs, farCull, farVs, farQuadVs, farFs, farLampCull, farLampVs, farCarCull, farCarVs, nearCellVs, nearCellShadowVs, farShadowVs |
 | `src/shaders/launch-fx.wgsl` | 1086 | 16 entrées : noiseMain, splatVs, splatFs, resolveMain, lightMain, marchMain, historyMain, farMain, litVs, seaVs, seaFs, compVs, compFs, edgeFs, sparkVs, sparkFs |
 | `src/shaders/display.wgsl` | 991 | vs (v), fs (f) |
 | `src/shaders/edmunds-forest.wgsl` | 876 | 15 entrées : vsSun, fsSun, vsMeshSun, vsGroundSh, fsGroundSh, vs, fs, vsFar, fsFar, vsPart, fsPart, fsPartMotion, vsBird, fsBird, fsBirdMotion |
@@ -3622,6 +3633,7 @@ _Généré le 2027-01-01T23:02:20Z sur `46f7d7c92` (arbre de travail). Ne pas é
 | `src/shaders/lighthouse-beams.wgsl` | 128 | vs (v), fs (f) |
 | `src/noise3d.ts:135` | 123 | sculptGiant (c) |
 | `src/system/lite-tiles.ts:30` | 117 | sort (c), lowLaunch (c), settle (c), launches (c) |
+| `src/system/tree-feet.ts:147` | 115 | feet (c), blocks (c) |
 | `src/shaders/lighthouse-glints.wgsl` | 113 | vs (v), fs (f) |
 | `src/crew/sys3d/gpu.ts:9` | 101 | vl (v), fl (f), vd (v), fd (f) |
 | `src/system/body-raster.ts:106` | 100 | bodyHeights (c), bodyVs (v), bodySunVs (v), bodyCloudVs (v), bodyCloudFs (f), bodyFs (f) |
@@ -3654,10 +3666,10 @@ _Généré le 2027-01-01T23:02:20Z sur `46f7d7c92` (arbre de travail). Ne pas é
 | `src/system/thermal-view.ts:138` | 18 | fullVs (v), insetFs (f) |
 | `src/vegetation/tree-impostors.ts:130` | 16 | down (c) |
 | `src/soho/renderer.ts:17` | 14 | main (c) |
-| `src/system/earth-tiles.ts:1724` | 14 | main (c) |
-| `src/renderer.ts:9496` | 10 | main (c) |
+| `src/system/earth-tiles.ts:1720` | 14 | main (c) |
+| `src/renderer.ts:9501` | 10 | main (c) |
 | `src/system/terrain-cache.ts:165` | 9 | main (c) |
-| `src/system/earth-tiles.ts:1714` | 8 | main (c) |
+| `src/system/earth-tiles.ts:1710` | 8 | main (c) |
 
 #### A.3 Libellés du profileur GPU (`gpuprof.ts`)
 
@@ -3667,70 +3679,71 @@ _Généré le 2027-01-01T23:02:20Z sur `46f7d7c92` (arbre de travail). Ne pas é
 | `character shadow on traced terrain` | `src/character-renderer.ts:966` | 1 |
 | `grass: shade, footprints, blades` | `src/character-renderer.ts:982` | 1 |
 | `low cover: clumps` | `src/character-renderer.ts:1008` | 1 |
-| `post` | `src/renderer.ts:1672` | 1 |
-| `deep sky` | `src/renderer.ts:3425` | 1 |
-| `gather` | `src/renderer.ts:3933` | 1 |
-| `resolve` | `src/renderer.ts:3950` | 1 |
-| `bloom down …` | `src/renderer.ts:3973` | 1 |
-| `bloom up …` | `src/renderer.ts:3997` | 1 |
-| `ship probe: trace` | `src/renderer.ts:7013` | 1 |
-| `planet probe` | `src/renderer.ts:7077` | 1 |
-| `stage 0 over` | `src/renderer.ts:7390` | 1 |
-| `scanner` | `src/renderer.ts:7523` | 1 |
-| `stage 0` | `src/renderer.ts:7635` | 1 |
-| `cockpit mask` | `src/renderer.ts:8994` | 1 |
-| `sea fft` | `src/renderer.ts:9043` | 1 |
-| `far-field LUT` | `src/renderer.ts:9059` | 1 |
-| `terrain surface cache` | `src/renderer.ts:9106` | 1 |
-| `earth horizons` | `src/renderer.ts:9122` | 1 |
-| `earth shore` | `src/renderer.ts:9134` | 1 |
-| `aerial perspective` | `src/renderer.ts:9181` | 1 |
-| `clouds (half)` | `src/renderer.ts:9216` | 1 |
-| `sky (waiting)` | `src/renderer.ts:9240` | 1 |
-| `trace (discs)` | `src/renderer.ts:9306` | 1 |
-| `stars (raster)` | `src/renderer.ts:9314` | 1 |
-| `earth raster: left pixels` | `src/renderer.ts:9329` | 1 |
-| `earth water: tiles` | `src/renderer.ts:9430` | 1 |
-| `body lite (raster)` | `src/renderer.ts:9527` | 1 |
-| `earth lite: tiles` | `src/renderer.ts:9559` | 1 |
-| `earth lite: under the near sea` | `src/renderer.ts:9570` | 1 |
-| `earth lite: tiles left` | `src/renderer.ts:9578` | 1 |
-| `earth lite (raster)` | `src/renderer.ts:9583` | 1 |
-| `earth lite: light` | `src/renderer.ts:9597` | 1 |
-| `earth lite: finishing` | `src/renderer.ts:9615` | 1 |
-| `earth water (raster)` | `src/renderer.ts:9629` | 1 |
-| `earth water open (raster)` | `src/renderer.ts:9650` | 1 |
-| `earth water: finishing` | `src/renderer.ts:9661` | 1 |
-| `beam` | `src/renderer.ts:9719` | 1 |
-| `temporal` | `src/renderer.ts:10317` | 2 |
-| `taau` | `src/renderer.ts:10494` | 1 |
-| `stars` | `src/renderer.ts:10536` | 1 |
-| `motion blur` | `src/renderer.ts:10656` | 1 |
-| `occlusion depth` | `src/renderer.ts:10689` | 1 |
-| `denoise` | `src/renderer.ts:10721` | 1 |
-| `polarization` | `src/renderer.ts:10877` | 1 |
-| `shore lights gathered` | `src/renderer.ts:10994` | 1 |
-| `shore lights` | `src/renderer.ts:10995` | 1 |
-| `traffic lamps` | `src/renderer.ts:11014` | 1 |
-| `lighthouse lamps` | `src/renderer.ts:11046` | 1 |
-| `lighthouse glints` | `src/renderer.ts:11068` | 1 |
-| `lighthouse beams` | `src/renderer.ts:11088` | 1 |
-| `depth of field` | `src/renderer.ts:11115` | 1 |
-| `lens flare meter` | `src/renderer.ts:11125` | 1 |
-| `light meter` | `src/renderer.ts:11151` | 1 |
-| `display` | `src/renderer.ts:13726` | 2 |
-| `clouds' shadow map` | `src/renderer.ts:14328` | 1 |
-| `clouds' light volume` | `src/renderer.ts:14410` | 1 |
-| `sky ambient` | `src/renderer.ts:14493` | 1 |
-| `terrain zoom grid` | `src/renderer.ts:15520` | 1 |
-| `clouds' history` | `src/renderer.ts:15768` | 1 |
-| `body raster heights` | `src/renderer.ts:16518` | 1 |
-| `scenery raster cull` | `src/renderer.ts:16833` | 1 |
-| `ground occlusion` | `src/renderer.ts:16900` | 1 |
-| `trees' shadow map` | `src/renderer.ts:16905` | 1 |
-| `horizon bake` | `src/renderer.ts:17212` | 1 |
-| `gis drape` | `src/renderer.ts:17415` | 1 |
-| `gis lines` | `src/renderer.ts:17432` | 1 |
+| `post` | `src/renderer.ts:1673` | 1 |
+| `deep sky` | `src/renderer.ts:3427` | 1 |
+| `gather` | `src/renderer.ts:3935` | 1 |
+| `resolve` | `src/renderer.ts:3952` | 1 |
+| `bloom down …` | `src/renderer.ts:3975` | 1 |
+| `bloom up …` | `src/renderer.ts:3999` | 1 |
+| `ship probe: trace` | `src/renderer.ts:7015` | 1 |
+| `planet probe` | `src/renderer.ts:7079` | 1 |
+| `stage 0 over` | `src/renderer.ts:7392` | 1 |
+| `scanner` | `src/renderer.ts:7525` | 1 |
+| `stage 0` | `src/renderer.ts:7637` | 1 |
+| `cockpit mask` | `src/renderer.ts:8996` | 1 |
+| `sea fft` | `src/renderer.ts:9045` | 1 |
+| `far-field LUT` | `src/renderer.ts:9061` | 1 |
+| `terrain surface cache` | `src/renderer.ts:9108` | 1 |
+| `earth horizons` | `src/renderer.ts:9124` | 1 |
+| `earth shore` | `src/renderer.ts:9136` | 1 |
+| `aerial perspective` | `src/renderer.ts:9186` | 1 |
+| `clouds (half)` | `src/renderer.ts:9221` | 1 |
+| `sky (waiting)` | `src/renderer.ts:9245` | 1 |
+| `trace (discs)` | `src/renderer.ts:9311` | 1 |
+| `stars (raster)` | `src/renderer.ts:9319` | 1 |
+| `earth raster: left pixels` | `src/renderer.ts:9334` | 1 |
+| `earth water: tiles` | `src/renderer.ts:9435` | 1 |
+| `body lite (raster)` | `src/renderer.ts:9532` | 1 |
+| `earth lite: tiles` | `src/renderer.ts:9564` | 1 |
+| `earth lite: under the near sea` | `src/renderer.ts:9575` | 1 |
+| `earth lite: tiles left` | `src/renderer.ts:9583` | 1 |
+| `earth lite (raster)` | `src/renderer.ts:9588` | 1 |
+| `earth lite: light` | `src/renderer.ts:9602` | 1 |
+| `earth lite: finishing` | `src/renderer.ts:9620` | 1 |
+| `earth water (raster)` | `src/renderer.ts:9634` | 1 |
+| `earth water open (raster)` | `src/renderer.ts:9655` | 1 |
+| `earth water: finishing` | `src/renderer.ts:9666` | 1 |
+| `beam` | `src/renderer.ts:9724` | 1 |
+| `temporal` | `src/renderer.ts:10322` | 2 |
+| `taau` | `src/renderer.ts:10499` | 1 |
+| `stars` | `src/renderer.ts:10541` | 1 |
+| `motion blur` | `src/renderer.ts:10661` | 1 |
+| `occlusion depth` | `src/renderer.ts:10694` | 1 |
+| `denoise` | `src/renderer.ts:10726` | 1 |
+| `polarization` | `src/renderer.ts:10882` | 1 |
+| `shore lights gathered` | `src/renderer.ts:10999` | 1 |
+| `shore lights` | `src/renderer.ts:11000` | 1 |
+| `traffic lamps` | `src/renderer.ts:11019` | 1 |
+| `lighthouse lamps` | `src/renderer.ts:11051` | 1 |
+| `lighthouse glints` | `src/renderer.ts:11073` | 1 |
+| `lighthouse beams` | `src/renderer.ts:11093` | 1 |
+| `depth of field` | `src/renderer.ts:11120` | 1 |
+| `lens flare meter` | `src/renderer.ts:11130` | 1 |
+| `light meter` | `src/renderer.ts:11156` | 1 |
+| `display` | `src/renderer.ts:13731` | 2 |
+| `clouds' shadow map` | `src/renderer.ts:14333` | 1 |
+| `clouds' light volume` | `src/renderer.ts:14415` | 1 |
+| `sky ambient` | `src/renderer.ts:14498` | 1 |
+| `terrain zoom grid` | `src/renderer.ts:15546` | 1 |
+| `clouds' history` | `src/renderer.ts:15794` | 1 |
+| `body raster heights` | `src/renderer.ts:16544` | 1 |
+| `trees' feet` | `src/renderer.ts:16862` | 1 |
+| `scenery raster cull` | `src/renderer.ts:16871` | 1 |
+| `ground occlusion` | `src/renderer.ts:16938` | 1 |
+| `trees' shadow map` | `src/renderer.ts:16943` | 1 |
+| `horizon bake` | `src/renderer.ts:17250` | 1 |
+| `gis drape` | `src/renderer.ts:17453` | 1 |
+| `gis lines` | `src/renderer.ts:17470` | 1 |
 | `ship: shadow on the sea` | `src/ship.ts:3349` | 1 |
 | `ship probe: mips` | `src/ship.ts:3368` | 1 |
 | `ship probe: GGX` | `src/ship.ts:3380` | 1 |
@@ -3756,25 +3769,25 @@ Libellés dynamiques (calculés à l'exécution) :
 
 - `src/gpuprof.ts:99` — `label`
 - `src/launch/fx-renderer.ts:386` — `name`
-- `src/renderer.ts:7450` — `label`
-- `src/renderer.ts:7643` — `label`
-- `src/renderer.ts:9298` — `label`
-- `src/renderer.ts:9386` — `label`
-- `src/renderer.ts:9387` — `label`
-- `src/renderer.ts:10893` — `label`
-- `src/renderer.ts:11634` — `name`
-- `src/renderer.ts:11662` — `name`
-- `src/renderer.ts:11702` — `name`
-- `src/renderer.ts:11776` — `name`
-- `src/renderer.ts:11858` — `name`
-- `src/renderer.ts:14851` — `label`
-- `src/renderer.ts:15680` — `label`
-- `src/renderer.ts:16524` — `label`
-- `src/renderer.ts:16569` — `label`
-- `src/renderer.ts:16864` — `label`
-- `src/renderer.ts:16931` — `label`
-- `src/renderer.ts:18065` — `label`
-- `src/renderer.ts:18075` — `label`
+- `src/renderer.ts:7452` — `label`
+- `src/renderer.ts:7645` — `label`
+- `src/renderer.ts:9303` — `label`
+- `src/renderer.ts:9391` — `label`
+- `src/renderer.ts:9392` — `label`
+- `src/renderer.ts:10898` — `label`
+- `src/renderer.ts:11639` — `name`
+- `src/renderer.ts:11667` — `name`
+- `src/renderer.ts:11707` — `name`
+- `src/renderer.ts:11781` — `name`
+- `src/renderer.ts:11863` — `name`
+- `src/renderer.ts:14857` — `label`
+- `src/renderer.ts:15706` — `label`
+- `src/renderer.ts:16550` — `label`
+- `src/renderer.ts:16595` — `label`
+- `src/renderer.ts:16902` — `label`
+- `src/renderer.ts:16969` — `label`
+- `src/renderer.ts:18103` — `label`
+- `src/renderer.ts:18113` — `label`
 - `src/sea/near-sea.ts:883` — `label`
 - `src/ship.ts:1400` — `label`
 
@@ -3813,9 +3826,9 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | render pass | `src/noise3d.ts:389` |
 | weather formations | `src/noise3d.ts:400` |
 | giant cloud formations | `src/noise3d.ts:405` |
-| render pass | `src/renderer.ts:6598` |
-| compute pass | `src/renderer.ts:10583` |
-| compute pass | `src/renderer.ts:17935` |
+| render pass | `src/renderer.ts:6600` |
+| compute pass | `src/renderer.ts:10588` |
+| compute pass | `src/renderer.ts:17973` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | compute pass | `src/sea/fft-gpu.ts:283` |
 | render pass | `src/ship.ts:5219` |
@@ -3832,13 +3845,13 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | compute pass | `src/system/bc-encode.ts:224` |
 | render pass | `src/system/day-clouds.ts:208` |
 | render pass | `src/system/earth-maps.ts:330` |
-| compute pass | `src/system/earth-tiles.ts:1767` |
-| compute pass | `src/system/earth-tiles.ts:1798` |
-| imagery mips | `src/system/earth-tiles.ts:4462` |
+| compute pass | `src/system/earth-tiles.ts:1763` |
+| compute pass | `src/system/earth-tiles.ts:1794` |
+| imagery mips | `src/system/earth-tiles.ts:4458` |
 | render pass | `src/system/hd-maps.ts:326` |
 | horizon mips | `src/system/horizon-maps.ts:783` |
 | compute pass | `src/system/lite-tiles.ts:317` |
-| render pass | `src/system/scenery-raster.ts:2797` |
+| render pass | `src/system/scenery-raster.ts:2821` |
 | terrain cache fade | `src/system/terrain-cache.ts:482` |
 | compute pass | `src/system/terrain-raster.ts:1319` |
 | eots thermal | `src/system/thermal-view.ts:476` |

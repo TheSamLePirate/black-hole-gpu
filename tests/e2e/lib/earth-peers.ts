@@ -8,7 +8,7 @@
 //     (and the IGN, whose limit the Macs share by their one public address, asked once).
 // The peers: KERR_EARTH_PEERS (JSON), else ~/.kerr-lab/config.json `earthPeers` — {"kerr-mini": ["http://10.77.0.2:4790",
 // "http://192.168.1.25:4790"]}, each peer's addresses in the order tried. E2E_EARTH_PEERS=off: none. Nothing configured: no peer. A Mac
-// Sam has reserved (politique.json) is none either.
+// Sam has reserved (politique.json) is read, never written to: « oui, rouvre la lecture dans les 2 sens » (2 Jan 2027).
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -36,13 +36,8 @@ export const KEY_RE = /^([a-z0-9.-]{1,120})\/([0-9a-f]{40})$/;
 
 export type Peers = Record<string, string[]>;
 
-/** The peers set up, but those Sam has reserved (~/.kerr-lab/politique.json, scripts/lib/lab-policy.ts): nothing is asked of them nor sent to
- *  them, whoever starts the run (1 Jan 2027: tiles had gone to a reserved Mac because a run had not said « off ») */
-export function peersConfig(policy?: string): Peers {
-  const all = peersSet();
-  return Object.fromEntries(Object.entries(all).filter(([name]) => !closed(name, policy)));
-}
-function peersSet(): Peers {
+/** The peers set up, a reserved Mac among them: its small server answers, nothing is computed there */
+export function peersConfig(): Peers {
   if ((process.env.E2E_EARTH_PEERS ?? "").toLowerCase() === "off") return {};
   try {
     if (process.env.KERR_EARTH_PEERS) return JSON.parse(process.env.KERR_EARTH_PEERS) as Peers;
@@ -74,11 +69,15 @@ export interface PeerStats {
   down: string[];
 }
 
-/** The peers of this machine: `get` a key's kept answer (gzipped body and meta) from the first that has it, `push` one to all. */
-export function earthPeers(peers: Peers = peersConfig()) {
+/** The peers of this machine: `get` a key's kept answer (gzipped body and meta) from the first that has it, `push` one to all — but those Sam
+ *  has reserved (~/.kerr-lab/politique.json, scripts/lib/lab-policy.ts; `policy`: another file), whoever starts the run: 1 Jan 2027, tiles had
+ *  gone to a reserved Mac because a run had not said « off ». Rules that cannot be read: nothing sent to anybody. */
+export function earthPeers(peers: Peers = peersConfig(), policy?: string) {
   const downUntil = new Map<string, number>();
   const stats: PeerStats = { asked: 0, found: 0, foundBytes: 0, pushed: 0, pushFailed: 0, down: [] };
   const names = Object.keys(peers);
+  // (read at each push: a Mac reserved while a long run goes on is left alone at once)
+  const open = (name: string) => !closed(name, policy);
   const setDown = (addr: string, why: string) => {
     downUntil.set(addr, Date.now() + PEER_DOWN_MS);
     if (stats.down.length < 50) stats.down.push(`${new Date().toISOString().slice(11, 19)} ${addr} ${why}`);
@@ -130,9 +129,10 @@ export function earthPeers(peers: Peers = peersConfig()) {
       }
       return null;
     },
-    /** fire and forget: each peer by its first usable address */
+    /** fire and forget: each peer by its first usable address; a reserved one never */
     push(key: string, meta: PeerMeta, gz: Uint8Array<ArrayBuffer>) {
       for (const name of names) {
+        if (!open(name)) continue;
         const addr = peers[name]!.find(usable);
         if (!addr) continue;
         void timed(

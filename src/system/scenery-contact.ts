@@ -9,7 +9,7 @@ import { D, DECK_PLANE, SCENERY_GRID, sceneryFrame, wrapLon, type SceneryReply }
 export class SceneryContact {
   readonly f: Float32Array;
   readonly u: Uint32Array;
-  private frame: ReturnType<typeof sceneryFrame>;
+  readonly frame: ReturnType<typeof sceneryFrame>;
   /** the procedural forest's grid (forest.ts), null when the scenery has none */
   readonly forest: { frame: ForestFrame; cells: Uint32Array } | null;
   /** (PLAN-CLOTURES-PISCINES-AAA CP5) the walls', fences' and hedges' solids, null when the scene has none */

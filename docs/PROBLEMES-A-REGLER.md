@@ -120,7 +120,7 @@ connue ou supposée, la piste. Une entrée réglée est barrée avec le commit q
   ([Cervin avant et après](progress/zoom-relief/cervin-avant-apres.jpg), [Teton et Yosemite](progress/zoom-relief/autres-reliefs.jpg)). Coût sous le bruit (M1 Max ; **rien de mesuré sur kerr-mini**), rien de
   créé sans zoom ; gardé par `tests/terrain-zoom.test.ts` et l'e2e `terrain-zoom`. Le traceur ne la lit pas : une image tracée garde les grands segments.
 
-### Des bâtiments lointains flottaient ou étaient sous le sol : corrigé hors IGN ; reste l'IGN après 4,9 km (1er janvier 2027)
+### Des bâtiments lointains flottaient ou étaient sous le sol : corrigé (1er et 2 janvier 2027)
 
 Question de Sam : « ça peut aussi toucher les buildings qui flottent si ils ont été placés avant le raffinage du relief ? Je crois avoir déjà vu ça ». **Oui.**
 Chaque carré de 900 m posait ses bâtiments sur un seul plan, calculé une fois. Chacun a maintenant son pied au plus bas de ses quatre coins et de son centre, sur les triangles du sol dessinés à sa
@@ -139,8 +139,11 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
   le plus grand pas à l'écran est de 1,8 pixel, 99 % sous 1,05.
 - **Coût** : image −0,17 ms à Zermatt (ancien/ancien −0,34) et +0,02 ms à Naples (+0,04), donc rien de visible. Processeur : rien quand rien ne bouge ; 0,7 ms par image au plus près de la limite tant
   qu'il reste à faire, et en vol sur une ville dense c'est en permanence ; une image sur 2 193 au-delà de 1 ms (1,5). Mémoire : 48 octets par bâtiment sans altitude, 12,7 Mo à Naples, 40 à Amsterdam.
-- **Reste, avec les arbres ci-dessous, pour plus tard** : les bâtiments de l'IGN après 4,9 km gardent l'altitude de la source sur un sol dessiné tous les 153 m (Chamonix, plus de 2 m en l'air : 0,6 % avant
-  3 km, 1,4 % avant 4,9, 7,8 % avant 10, 17,7 % au-delà).
+- **L'IGN après 4,9 km : corrigé le 2 janvier.** Là où le sol est dessiné tous les 153 m, ces bâtiments descendent ou montent sur ses triangles, et reprennent leur altitude exacte quand on approche.
+  En l'air de plus de 2 m : Chamonix 7,0 → 0,8 % de 4,9 à 10 km, 18,1 → 0,2 % au-delà ; Marseille 8,8 → 0,0 % et 7,9 → 0,6 %. Ceux qui sont sous le sol dessiné le restent souvent (Chamonix, au-delà de
+  10 km, plus de 5 m : 58,6 → 28,6 %) : l'IGN met les toits et les arbres dans ce sol lointain, et un bâtiment posé dessus serait deux fois trop haut. À l'œil, Marseille ne change presque pas.
+  Page : 2,9 Mo à Chamonix, 17,8 à Marseille (371 000 bâtiments) ; 0,8 et 1,0 ms au pire par image, le temps de tout poser (plus de 45 s à Marseille, les plus proches d'abord).
+- **Trouvé en chemin** : sous une forêt ou un toit de l'IGN, la page perdait la marque « relevé fin » et se trompait de sol, jusqu'à 291 m près de Chamonix. Elle lit maintenant le sol nu.
 - **Pas comptés** : lampadaires lointains (`street-far.ts liftOver`, sol pris tous les 110 m environ), clôtures, pylônes. **Pas mesuré** : kerr-mini, iPad.
 
 ### Nos essais n'ont pas de bâtiments dans un lieu étranger nouveau (1er janvier 2027)
@@ -185,25 +188,40 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 - **Vu** : carte perdue dans la minute qui suit un zoom : l'ancien `EarthTiles` n'est jamais fermé (`renderer.ts` n'appelle pas `dispose`), et sa minuterie sonne une fois sur la carte morte. Aucune erreur, aucun effet.
 - **Piste** : le fermer avec les autres, dans `lost.then`.
 
-### Des arbres lointains flottent au bord des falaises et des crêtes : cause trouvée, pas corrigé (1er janvier 2027)
+### ~~Des arbres lointains flottaient au bord des falaises et des crêtes~~ : corrigé (2 janvier 2027)
 
-- **Vu** : Étretat à 1,5 km, trois arbres en plein ciel ; Yosemite, crêtes du fond ([planche](progress/cadrages/arbres-flottants.jpg)). Même famille, plus bas dans ce registre :
-  En-Vau, et la crête de Marin au Golden Gate.
-- **Cause, mesurée** : l'arbre garde la hauteur du relevé fin, le sol lointain est dessiné avec un point tous les 38 m, qui rabote l'arête. Sur 1,2 km de côté à Bridalveil
-  (37,7150 N, 119,6420 O), là où un arbre tient (pente sous 35°), le sol réel dépasse le sol dessiné à 38 m de plus de 5 m dans 5,5 % des endroits et de plus de 15 m dans 1,4 %
-  (190 m au pire) ; avec la grille à 9,6 m, de plus de 5 m dans 0,03 %. Calculé avec des triangles remplacés par une interpolation simple, pas lu sur la carte graphique.
-- **Pas corrigé** : il faut poser chaque arbre lointain sur le sol dessiné à sa distance, soit une lecture de hauteur de plus par arbre dans le programme qui les dessine, avec un
-  coût à mesurer. Ôter les arbres du bord serait gratuit mais viderait aussi les arêtes vues de près.
-- **Piste préférée, à faire peut-être avec Z3** (idée de la coordination) : les points du sol dessiné sont fixes dans le monde (`terrain-cache-layout.ts`), donc l'écart sous un arbre
-  se calcule une fois, à la préparation du décor ; l'arbre descend de cet écart quand le sol passe au pas large, en suivant le même fondu. **Estimé, pas mesuré** : le mot d'un arbre
-  est plein (32 bits), il en faut un de plus, soit environ 3 Mo pour les 695 000 arbres de Chamonix, plus les cases vides de la grille ; une lecture et un mélange par arbre, sans
-  texture, sans doute sous le bruit. À vérifier : deux écarts (pas de 38 et de 153 m), et l'ombre des arbres, qui doit descendre avec eux.
+- **Deux causes.** L'arbre gardait la hauteur du relevé fin, alors que le sol lointain est dessiné avec un point tous les 38 puis 153 m, qui rabote l'arête. Et au-delà de
+  300 m un arbre n'avait pas de tronc : à Étretat, un conifère de 31 m, le pied au sol, semblait suspendu huit mètres au-dessus.
+- **Corrigé** : chaque arbre au-delà de la grille à 9,5 m a son pied sur les triangles dessinés à sa distance, dans le décor même (`src/system/tree-feet.ts`) ; ce qui le lit, ombres comprises, suit.
+  Et un tronc lointain d'au moins un pixel de large est dessiné, en deux triangles (`scenery-raster.ts`). [Planche avant / après](progress/cadrages/arbres-poses-avant-apres.jpg).
+
+| Lieu (M1 Max, mots relus sur la carte graphique, sol au-delà de 38 m) | Arbres | En l'air de plus de 5 m | Sous le sol de plus de 5 m |
+|---|---|---|---|
+| Yosemite | 1 657 473 | 6,7 → 0,0 % | 9,9 → 0,0 % |
+| Étretat | 248 067 | 7,1 → 0,0 % | 8,2 → 0,0 % |
+| Chamonix | 786 048 | 12,8 → 0,0 % | 27,6 → 0,0 % |
+| En-Vau | 606 186 | 14,4 → 0,0 % | 15,1 → 0,0 % |
+| Yosemite, champ de 9°, grille du zoom comprise | 1 657 473 | 3,9 → 0,0 % | 5,1 → 0,0 % |
+
+- **Coût** (Yosemite, 3,2 millions de cases, le plus lourd) : rien quand rien ne bouge. Quand le sol change, une tranche de forêt par image : 0,17 ms, 0,20 au pire de 81 images ; la forêt entière, une
+  seule fois à son arrivée, 0,8 ms. En vol (200 m/s, 7 s, deux fois avec et deux fois sans) : pire image 41,9 et 43,1 ms contre 44,0 et 42,2. Mémoire de la carte : rien de plus que 192 octets.
+  Le tronc : sous le témoin sur quatre vues.
+- **Pas de saut de plus** : quand une grille du sol avance, l'image change déjà par le sol (voir l'entrée suivante) ; les arbres y ajoutent 3 % à 38 m.
+- **Restent** : un tronc de moins d'un pixel n'est pas dessiné, d'où quelques buissons d'En-Vau un peu détachés de la crête ; là où l'IGN met la forêt dans le sol lointain (calculé : au-delà de 5 à 7 km, de 2,5 à 3,5 avec le
+  réglage « normal » de la portée du détail), un arbre est posé sur ce sol-là : monté de plus de 2 m pour 1 % des arbres d'En-Vau sur la grille à 153 m. **Pas mesuré** : kerr-mini, iPad.
+
+### Le sol lointain saute quand une grille avance (mesuré le 2 janvier 2027)
+
+- **Vu** en cherchant si les arbres sautaient : Yosemite, même œil, même forêt, une seule grille déplacée comme en vol (60 points). Celle de 38 m change 2,7 % de l'image de plus de 6 %, celle de 9,5 m 0,5 % ;
+  témoin sans déplacement : 0,01 %. L'état d'avant le 2 janvier donne la même chose.
+- **Cause** : la grille suit l'œil par pas de 64 à 88 points (`terrain-cache-layout.ts terrainWindow`) ; ce qui entre ou sort de la grille fine change de finesse d'un coup.
+- **Pas corrigé.** Piste : un fondu des hauteurs là où la grille change, comme pour un relief qui arrive.
 
 ### ~~Yosemite au zoom : des arbres semblent flotter devant les parois sombres~~ : les arbres isolés sont sur la pente
 
 - **Vu** le 1er janv. 2027 (MacBook, champ de 8°, parois à 3 km, [planche](progress/zoom-relief/autres-reliefs.jpg)) : quelques arbres isolés, éclairés, se détachent sur une
   paroi à l'ombre. Les mêmes, aux mêmes endroits, sans la grille de zoom : elle n'en est pas la cause.
-- **Regardé de près** le même jour (0,8 km) : ils sont aux mêmes places, sur la pente sombre derrière l'arête. Ceux qui flottent vraiment sont l'entrée ci-dessus.
+- **Regardé de près** le même jour (0,8 km) : ils sont aux mêmes places, sur la pente sombre derrière l'arête. Ceux qui flottaient vraiment sont l'entrée des arbres, plus haut.
 
 ### ~~Le rectangle « France » de l'IGN couvre Zermatt~~ réglé le 1er janv. 2027 (`fix/petits-restes-cartes`)
 

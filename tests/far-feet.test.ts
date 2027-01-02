@@ -109,8 +109,11 @@ test("the drawn ground serves what is drawn on it alone: no contact, no flight, 
     (readdirSync("src", { recursive: true }) as string[])
       .filter((f) => /\.tsx?$/.test(f) && new RegExp(`from "[^"]*/${module}"`).test(readFileSync(`src/${f}`, "utf8")))
       .sort();
-  expect(readers("drawn-ground")).toEqual(["renderer.ts", "system/building-far.ts", "system/far-feet.ts"]);
+  expect(readers("drawn-ground")).toEqual(["renderer.ts", "system/building-far.ts", "system/far-feet.ts", "system/tree-feet.ts"]);
   expect(readers("far-feet")).toEqual(["system/building-far.ts"]);
+  // (the trees': the scenery gives it their words, the page's own copy read, never written)
+  expect(readers("tree-feet")).toEqual(["renderer.ts", "system/scenery.ts"]);
+  expect(readFileSync("src/system/scenery.ts", "utf8")).toContain('import type { TreeScene } from "./tree-feet"');
   // (the renderer hands it to the far buildings, nothing else)
   const own = readFileSync("src/renderer.ts", "utf8");
   expect(own.match(/this\.drawnNode\b/g)).toHaveLength(1);
@@ -183,6 +186,33 @@ test("a record with its own altitude is left alone; a cell of them asks nothing"
   R.frame([grid(3)]);
   const f = new Float32Array(R.writes[0]!.words.buffer);
   for (let i = 0; i < 20; i++) i === 3 ? expect(f[i * RECORD_WORDS + 2]).not.toBe(1234) : expect(f[i * RECORD_WORDS + 2]).toBe(1234);
+});
+
+test("the source's own altitudes: kept under the 38 m grid, on the triangles past it, exact again on coming back", () => {
+  const w = cell(300, true),
+    f = new Float32Array(w.buffer);
+  for (let i = 0; i < 300; i++) {
+    const p = fromCell(O, f[i * RECORD_WORDS]!, f[i * RECORD_WORDS + 1]!);
+    f[i * RECORD_WORDS + 2] = relief(rad(p.lat), rad(p.lon));
+  }
+  const own = Array.from({ length: 300 }, (_, i) => f[i * RECORD_WORDS + 2]!);
+  const foot = (words: Uint32Array) =>
+    Array.from({ length: 300 }, (_, i) => new Float32Array(words.buffer, words.byteOffset, words.length)[i * RECORD_WORDS + 2]!);
+  // (the witness: left there, many hang over the wide triangles or lie under them)
+  expect(gaps(w, 4).filter((g) => Math.abs(g.centre) > 5).length).toBeGreaterThan(60);
+  expect(FarFeet.needed(w)).toBe(true);
+  const R = rig();
+  R.put("a", w);
+  // (shown at once, as the source has it: nothing to wait for)
+  expect(R.feet.waits("a")).toBe(false);
+  for (let k = 0; k < 20; k++) R.frame([grid(3), grid(5)]);
+  expect(R.writes.length).toBe(0);
+  const until = (g: DrawnGrid[]) => {
+    for (let k = 0; k < 400; k++) R.frame(g);
+    return R.writes.at(-1)!.words;
+  };
+  for (const g of gaps(until([grid(4), grid(5)]), 4)) expect(Math.abs(g.low)).toBeLessThan(0.02);
+  expect(foot(until([grid(3), grid(5)]))).toEqual(own);
 });
 
 test("never more than its share of a frame, the nearest first; nothing at all while nothing changes", () => {

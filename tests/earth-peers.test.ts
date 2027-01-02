@@ -52,21 +52,52 @@ test("only the private networks: the cable, the house, Tailscale, this machine",
   for (const ip of ["90.51.123.27", "8.8.8.8", "172.32.0.1", "100.128.0.1", "2a01:cb00::1"]) expect(privateAddress(ip)).toBe(false);
 });
 
-test("a Mac Sam has reserved is no peer, without a word from the run; lifted, or never reserved, it is", () => {
-  const was = process.env.KERR_EARTH_PEERS,
-    policy = join(a, "politique.json");
-  process.env.KERR_EARTH_PEERS = JSON.stringify({ "kerr-mini": ["http://10.77.0.2:4790"], other: ["http://10.77.0.3:4790"] });
+test("a Mac Sam has reserved is read, never written to; not reserved, both; « off »: neither", async () => {
+  const policy = join(b, "politique.json");
+  const body = new TextEncoder().encode("a reserved Mac's tile ".repeat(100));
+  // (what a peer is sent, whatever it does with it)
+  const sent: string[] = [];
+  const spy = Bun.serve({
+    port: 0,
+    fetch: (req) => {
+      sent.push(req.method);
+      return fetch(new Request(`${base}${new URL(req.url).pathname}`, req));
+    },
+  });
+  const set = { "kerr-mini": [`http://127.0.0.1:${spy.port}`] };
+  const round = async (n: number, rules: string) => {
+    writeFileSync(policy, rules);
+    sent.length = 0;
+    const has = `https://tiles.mapterhorn.com/12/2100/${n}.webp`,
+      lacks = `https://tiles.mapterhorn.com/12/2200/${n}.webp`;
+    keep(a, has, body);
+    const peers = earthPeers(set, policy);
+    const got = await fromPeers(b, has, null, peers);
+    peers.push(peerKey(lacks, null), metaFor(lacks, body), Bun.gzipSync(body));
+    for (let i = 0; i < 25 && !peers.stats.pushed; i++) await Bun.sleep(10);
+    return { read: !!got, kept: !!readKept(b, has, null), written: !!readKept(a, lacks, null), sent: [...sent] };
+  };
   try {
-    writeFileSync(policy, JSON.stringify({ reserved: { "kerr-mini": { for: "another project" } } }));
-    expect(Object.keys(peersConfig(policy))).toEqual(["other"]);
-    writeFileSync(policy, JSON.stringify({ reserved: {} }));
-    expect(Object.keys(peersConfig(policy))).toEqual(["kerr-mini", "other"]);
-    // (rules that cannot be read: nobody)
-    writeFileSync(policy, "{");
-    expect(peersConfig(policy)).toEqual({});
+    const reserved = JSON.stringify({ reserved: { "kerr-mini": { for: "another project" } } });
+    expect(await round(1, reserved)).toEqual({ read: true, kept: true, written: false, sent: ["GET"] });
+    expect(await round(2, JSON.stringify({ reserved: {} }))).toEqual({ read: true, kept: true, written: true, sent: ["GET", "PUT"] });
+    // (rules that cannot be read: written to by nobody)
+    expect(await round(3, "{")).toEqual({ read: true, kept: true, written: false, sent: ["GET"] });
   } finally {
-    if (was === undefined) delete process.env.KERR_EARTH_PEERS;
-    else process.env.KERR_EARTH_PEERS = was;
+    spy.stop(true);
+  }
+  const was = [process.env.KERR_EARTH_PEERS, process.env.E2E_EARTH_PEERS] as const;
+  try {
+    process.env.KERR_EARTH_PEERS = JSON.stringify(set);
+    delete process.env.E2E_EARTH_PEERS;
+    expect(peersConfig()).toEqual(set);
+    process.env.E2E_EARTH_PEERS = "off";
+    expect(peersConfig()).toEqual({});
+  } finally {
+    for (const [i, k] of (["KERR_EARTH_PEERS", "E2E_EARTH_PEERS"] as const).entries()) {
+      if (was[i] === undefined) delete process.env[k];
+      else process.env[k] = was[i];
+    }
   }
 });
 

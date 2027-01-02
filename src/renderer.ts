@@ -34,6 +34,7 @@ import { worldRunwaysNow, worldRunwaysUpdate } from "./world/runways3d";
 import { aheadFocus, buildLead, gazeLead, groundSpeed, streamingLead } from "./system/streaming-focus";
 import { SURVEY_RES, TerrainCache } from "./system/terrain-cache";
 import type { DrawnGrid, NodeHeight } from "./system/drawn-ground";
+import { TreeFeet, type TreeGround } from "./system/tree-feet";
 import { EarthHorizons } from "./system/earth-horizons";
 import { EarthShore, type SwellInput } from "./system/earth-shore";
 import { IMPOSTOR_BINDING, IMPOSTOR_TEXTURE_LIMIT, TreeImpostors } from "./vegetation/tree-impostors";
@@ -2538,6 +2539,7 @@ export class Renderer {
           );
           setGroundRelief("earth", ground);
           this.earthGroundOf = ground;
+
           // (a craft put there waits for it: the contact's level in — one coarser near enough —, its cell's buildings)
           setGroundHere("earth", (lat, lon) => {
             const at = this.earthTiles.contactAt(lat, lon);
@@ -9152,7 +9154,10 @@ export class Renderer {
     this.sunDrawn = false;
     this.incidentNow = null;
     this.incidentWritten = false;
+    this.treeFeetNow = false;
     if (!quality && s) this.encodeTerrainRasterVisibility(enc, t, s);
+    // (the ground traced: exact, the trees back on it)
+    if (!this.treeFeetNow) this.treeFeet?.restore(this.earthScenery.trees);
     // (the incident Sun's row — R3 — cleared when no Earth raster wrote it this frame: another world, the traced pipeline)
     if (!quality && !this.incidentWritten && this.incidentRow[3] !== 0) {
       this.incidentRow.fill(0);
@@ -14547,6 +14552,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private frameSplit: (() => void) | null = null;
   /** the ground the game lands on, at a geodetic normal [m over the ellipsoid] */
   private earthGroundOf: ((g: Vec3, foot?: number) => number) | null = null;
+
   /** the scale the light probe is stored at, and the Sun's light on a face turned to it, the probe's own (ship.shBuf, read back) [radiance] */
   private probeScale = 0;
   private keyLight: { rgb: Vec3; at: number } | null = null;
@@ -15034,13 +15040,14 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
    *  On by default since Sam's decision of 16 Nov 2026 (~16:10 UTC, on the second lot's captures: quads under 8 px) */
   private buildingFar: BuildingFar | null = null;
   /** a node of the drawn ground as its bake has it (terrain-cache.ts terrainCacheShader: the height over HALF the grid's step —
-   *  terrainWindowParams — and, over a survey, the finest held there): latitude, longitude [rad], step [m] → over the ellipsoid [m] */
+   *  terrainWindowParams — and, over a survey, the finest held there), less the far levels' overground (I6: a city's roofs, a wood's crowns
+   *  — a building on them would stand twice as high): latitude, longitude [rad], step [m] → over the ellipsoid [m] */
   private readonly drawnNode: NodeHeight = (lat, lon, step) => {
     const c = Math.cos(lat);
     const q: Vec3 = [c * Math.cos(lon), c * Math.sin(lon), Math.sin(lat)];
     const foot = step / 2;
     const h = this.earthGroundOf!(q, foot);
-    const fine = this.earthTiles.heightAt(q, 1, true);
+    const fine = this.earthTiles.heightAt(q, 1);
     if (!(fine.rem < 1e-4 && fine.res < SURVEY_RES)) return h;
     // (never under the sea's level, as the bake's seaClamp: a polder is drawn at it)
     return Math.max(h + fine.h - Math.max(this.earthTiles.heightAt(q, foot).h, 0), Math.min(h, geoidN(lat, lon) + seaTide()));
@@ -15064,6 +15071,25 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       pixel: (2 * Math.tan((fovDeg * Math.PI) / 360)) / Math.max(1, (this.context.canvas as HTMLCanvasElement).height),
       whole: !!this.film || !!this.offline,
     };
+  }
+  /** the trees on the ground as it is drawn (tree-feet.ts), made with the trees' raster */
+  private treeFeet: TreeFeet | null = null;
+  /** (a lever — the A/B's) the trees past the 9.5 m grid on the ground drawn; false: on the survey, as before 2 Jan 2027 */
+  treeFeetOn = true;
+  /** whether this frame set them (else the ground is traced: the survey's again) */
+  private treeFeetNow = false;
+  private treeGroundNow(): TreeGround | null {
+    const C = this.terrainSurfaceCache,
+      first = this.terrainRasterLevel;
+    if (!C || first < 0) return null;
+    const grids: DrawnGrid[] = [];
+    for (let level = first; level <= TERRAIN_CACHE_RING_LAST; level++) {
+      const window = C.levelWindow(level);
+      if (window) grids.push({ level, window });
+    }
+    const zoom = this.terrainZoom?.shown() ?? null;
+    if (zoom) grids.push({ level: ZOOM_LEVEL, window: zoom.window, rim: ZOOM_RIM });
+    return { grids, baked: C.baked, fading: C.fadingNow(), zoom, sea: (lat, lon) => geoidN(lat, lon) + seaTide() };
   }
   farBuildingsOn = true;
   private farEye: EyeState | null = null;
@@ -16828,6 +16854,18 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         this.sceneryRaster.lampsOn = false;
         this.sceneryRaster.nearOn = false;
       }
+      // (the trees' feet on the ground drawn, before they are culled — and before what else reads their words)
+      this.treeFeet ??= new TreeFeet(this.device);
+      this.treeFeet.on = this.treeFeetOn;
+      this.treeFeet.encode(
+        enc,
+        () => this.prof.pass("trees' feet") ?? {},
+        this.bodyBuf,
+        sc.trees,
+        this.treeGroundNow(),
+        !!this.film || !!this.offline,
+      );
+      this.treeFeetNow = true;
       trees = this.sceneryRaster.encodeCull(
         enc,
         this.prof.pass("scenery raster cull"),

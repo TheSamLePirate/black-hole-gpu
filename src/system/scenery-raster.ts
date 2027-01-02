@@ -51,7 +51,8 @@ export const TREE_SHADOW_HALF_M = 900;
 /** the map's depth half-range along the Sun [m] (renderer.treeShadowFrame) */
 export const TREE_SHADOW_DEPTH_M = 3000;
 
-// ---- the proxies (unit shapes; xyz and the part in w: 0 a round crown, 1 a cone, 2 the trunk; 3 and 4 a far crown's fan, round, cone — crownFan)
+// ---- the proxies (unit shapes; xyz and the part in w: 0 a round crown, 1 a cone, 2 the trunk; 3 and 4 a far crown's fan, round, cone —
+// crownFan —, 5 a far trunk's plate, turned to the eye)
 
 type Tri = [number, number, number][];
 /** an icosahedron (subdivided `levels` times), circumscribed about the unit sphere: every face outside it */
@@ -190,6 +191,16 @@ function crownFan(n: number, share: number, front: number): Tri {
   for (let k = 0; k < n; k++) out.push([0, 0, front], at(k), at(k + 1));
   return out;
 }
+/** a far trunk: a plate across the eye's bearing, x −1 … 1 its radius, z 0 … 1 its height. Without it (to 2 Jan 2027) a tall tree seen zoomed
+ *  past the near proxies — a crown 8 m up, its bole not drawn — hung in the sky over a cliff's edge, its foot on the ground */
+const trunkPlate: Tri = [
+  [-1, 0, 0],
+  [1, 0, 0],
+  [1, 0, 1],
+  [-1, 0, 0],
+  [1, 0, 1],
+  [-1, 0, 1],
+];
 /** the corners' reach of an n-gon of the unit disc's area */
 export const fanReach = (n: number) => Math.sqrt((2 * Math.PI) / (n * Math.sin((2 * Math.PI) / n)));
 function pack(parts: [Tri, number][]): Float32Array<ArrayBuffer> {
@@ -221,8 +232,14 @@ export function sceneryRasterMeshes(lod: SceneryRasterLod = SCENERY_RASTER_LOD):
     ]),
     pack([[farRound, 0]]),
     pack([[pyramid(lod.far === "ico20" ? 6 : 4), 1]]),
-    pack([[crownFan(8, fanReach(8), 0.8), 3]]),
-    pack([[crownFan(6, 1.03, 0), 4]]),
+    pack([
+      [crownFan(8, fanReach(8), 0.8), 3],
+      [trunkPlate, 5],
+    ]),
+    pack([
+      [crownFan(6, 1.03, 0), 4],
+      [trunkPlate, 5],
+    ]),
   ];
 }
 
@@ -554,6 +571,13 @@ fn proxyOut(m: vec4f, k: u32, t: Tree) -> V {
     let b = select(vec2f(1.0, 0.0), normalize(e), dot(e, e) > 1e-6);
     let c = vec2f(b.x * cos(m.x) - b.y * sin(m.x), b.x * sin(m.x) + b.y * cos(m.x));
     p = t.c + vec3f(c * m.y * t.r.x, select(0.0, -t.r.y, m.y > 0.0));
+  } else if (part == 5u) {
+    // (a far trunk, where it is a pixel wide at least: tried at a third, nothing more to see)
+    let e = sc.cam.xy - t.foot.xy;
+    let d = max(length(e), 1e-3);
+    none = none || !t.trunk || t.trunkR * u.image.y < d * u.up.w;
+    let lo = t.foot.z - 1.0;
+    p = vec3f(t.foot.xy + vec2f(-e.y, e.x) / d * m.x * t.trunkR, lo + m.z * (t.trunkTop - lo));
   } else {
     none = none || !t.trunk;
     let lo = t.foot.z - 1.0;
@@ -562,7 +586,7 @@ fn proxyOut(m: vec4f, k: u32, t: Tree) -> V {
   // (V2e — F1: the crown swayed by the wind as forest.wgsl's forestCandidate sways it — the shading's own —, its foot fixed; its
   // motion since the frame before — the sway then, through the camera then — for the history, as the moving meshes'; the shadow
   // map's proxies — shadowVs — left still)
-  let crown = part != 2u;
+  let crown = part != 2u && part != 5u;
   let sw = select(vec2f(0.0), forestSway(t.foot, t.height, t.seed), crown && !none);
   let v = view(p + vec3f(sw, 0.0));
   // (the terrain's projection: infinite reversed-Z, its near plane)

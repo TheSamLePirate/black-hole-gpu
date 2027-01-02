@@ -406,6 +406,18 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-02 02:05 UTC — Les arbres lointains et les bâtiments de l'IGN posés sur le sol dessiné (§7, §8, §19 ; `feat/arbres-poses`)
+
+- Contribution à la destination : le décor lointain tient au sol que l'image montre ; le monde garde ses hauteurs exactes de près, et la collision ne change pas.
+- Réalisé : `src/system/tree-feet.ts` (passe « trees' feet » : le pied de chaque arbre réécrit dans le décor, par tranches, quand le sol change) ; `far-feet.ts` (l'IGN au-delà de 4,9 km) ; `scenery-raster.ts`
+  (un tronc aux arbres lointains) ; `renderer.ts drawnNode` lit le sol nu. Essais : les deux Macs se lisent de nouveau leurs tuiles, rien n'est écrit chez un Mac réservé (`earth-peers.ts`).
+- Mesuré (M1 Max, hauteurs relues sur la carte graphique) : arbres à plus de 5 m en l'air au loin, 6,7 à 14,4 % avant, 0,0 % après à Yosemite, Étretat, Chamonix et En-Vau ; bâtiments de l'IGN à plus de 2 m en l'air au-delà de
+  10 km, 18,1 → 0,2 % à Chamonix, 7,9 → 0,6 % à Marseille. Coût : 0 ms en vue fixe, 0,17 ms par image quand le sol change (0,20 au pire). Mémoire de la carte : 192 octets.
+  [Planche](docs/progress/cadrages/arbres-poses-avant-apres.jpg).
+- Gardes : `tests/tree-feet.test.ts`, `tests/far-feet.test.ts`, `tests/scenery-raster-mesh.test.ts`, `tests/earth-peers.test.ts`.
+- Trouvé, pas corrigé : le sol lointain lui-même saute quand une de ses grilles avance (registre).
+- Limites : kerr-mini et iPad non mesurés ; dans le sol lointain de l'IGN, toits et forêts sont mêlés au relief : des bâtiments y restent en partie sous le sol.
+
 ### 2027-01-02 00:50 UTC — Glaciers sans vagues d'ombre, essais qui voient un refus (§7, §8 ; `fix/refus-ign`)
 
 - Contribution à la destination : une pente ne s'ombre plus elle-même ; un essai ne presse plus un fournisseur qui a dit non.

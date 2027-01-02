@@ -98,6 +98,24 @@ test("the far crowns the eye sees are of the crown's own size (B9: no lozenge of
   expect(Math.max(...side)).toBeCloseTo(1.03, 5);
 });
 
+test("a far tree the eye sees has its trunk, two triangles of its own width; the Sun's has none", async () => {
+  // (2 Jan 2027: a 31 m tree at Étretat, its crown 8 m up, hung in the sky over the cliff — its foot on the ground, its bole not drawn)
+  const [, , farRound, farCone, fan, cone] = sceneryRasterMeshes();
+  const plate = (m: Float32Array) => {
+    const at: number[][] = [];
+    for (let i = 0; i < m.length; i += 4) if (m[i + 3] === 5) at.push([m[i]!, m[i + 2]!]);
+    return at;
+  };
+  for (const m of [fan!, cone!]) {
+    const p = plate(m);
+    expect(p.length).toBe(6);
+    expect([...new Set(p.map(String))].sort()).toEqual(["-1,0", "-1,1", "1,0", "1,1"]);
+  }
+  expect(plate(farRound!).length + plate(farCone!).length).toBe(0);
+  const raster = await Bun.file(new URL("../src/system/scenery-raster.ts", import.meta.url)).text();
+  expect(raster).toMatch(/part == 5u\) \{[\s\S]{0,420}lo \+ m\.z \* \(t\.trunkTop - lo\)/);
+});
+
 test("a far facade keeps the source's colour when a cell changes slot or crosses a 25 m boundary", async () => {
   const raster = await Bun.file(new URL("../src/system/scenery-raster.ts", import.meta.url)).text();
   const shader = await Bun.file(new URL("../src/shaders/trace.wgsl", import.meta.url)).text();
