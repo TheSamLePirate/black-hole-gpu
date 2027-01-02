@@ -210,6 +210,13 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 - **Restent** : un tronc de moins d'un pixel n'est pas dessiné, d'où quelques buissons d'En-Vau un peu détachés de la crête ; là où l'IGN met la forêt dans le sol lointain (calculé : au-delà de 5 à 7 km, de 2,5 à 3,5 avec le
   réglage « normal » de la portée du détail), un arbre est posé sur ce sol-là : monté de plus de 2 m pour 1 % des arbres d'En-Vau sur la grille à 153 m. **Pas mesuré** : kerr-mini, iPad.
 
+### Un film qui commence au zoom déforme le relief ; le « Rendu » d'une image au zoom reste flou (relevés le 2 janvier 2027)
+
+- **Vu** (MacBook, Cervin, champ 9°, [planche](progress/cadrages/zoom-photo-film-etat.jpg)) : grands triangles à la place du relief, de la première à la dernière des 30 images du film.
+- **Cause du film** : l'horloge recule au départ (5,6 s ici), et le fondu de la grille du zoom vaut 7,9 au lieu de rester entre 0 et 1 (`terrain-zoom.ts ZoomPlace.step`). Même formule sans borne dans `terrain-cache.ts share`.
+- **Cause du rendu** : l'ancien calcul, rayon par rayon, ne lit ni les photos fines ni la grille du zoom.
+- **Pas corrigé** : proposé dans [la fiche](FICHE-ZOOM-PHOTO-FILM-2027-01-02.md).
+
 ### Le sol lointain saute quand une grille avance (mesuré le 2 janvier 2027)
 
 - **Vu** en cherchant si les arbres sautaient : Yosemite, même œil, même forêt, une seule grille déplacée comme en vol (60 points). Celle de 38 m change 2,7 % de l'image de plus de 6 %, celle de 9,5 m 0,5 % ;
