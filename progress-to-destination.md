@@ -406,6 +406,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-02 04:54 UTC — Le « Rendu » d'une image près du sol, par le dessin du jeu (§7, §8, §19 ; `feat/rendu-image-raster`, pas encore envoyé)
+
+- Contribution à la destination : sous 30 km, l'image enregistrée est celle de l'écran, en plus fine ; un usage de moins pour l'ancien calcul près du sol.
+- Réalisé : `studio.ts StillJob` (sous-images de la scène telle qu'elle est), `tiers.ts stillByGame`, `renderdialog.ts startStill`, `renderer.ts stillClock`, `lightScale`, EXR près de la mer, `near-sea.ts awaited`.
+- Observé (M1 Max) : image à 0,9–1,1 sur 255 de l'écran, l'ancien calcul à 13 ; 1 à 3 s en 1 600 × 900 ([planche](docs/progress/cadrages/rendu-image-avant-apres.jpg), [limite](docs/progress/cadrages/rendu-image-limite.jpg)).
+- Gardes : `tests/studio-still.test.ts`, e2e `render-still` (5 cas). Identique au point près à l'ancien rendu au-dessus de la limite.
+- Limites : coût en jeu du facteur ajouté aux lampes non mesuré ; kerr-mini, iPad, Lune et Mars non essayés ; le mode photo et les films gardent leurs défauts (registre).
+- Suite : les images à Sam, puis l'envoi.
+
 ### 2027-01-02 02:55 UTC — Un film qui commence au zoom garde son relief (§8, §19 ; `fix/film-zoom-horloge`)
 
 - Contribution à la destination : un fondu ne dépend plus d'une horloge qui peut reculer ; un film montre le même sol que le jeu.

@@ -76,7 +76,7 @@ export const PROOF_MAP: ProofEntry[] = [
   {
     prefix: "src/studio/",
     kind: "e2e",
-    by: ["studio-rv0", "studio-rv2", "studio-rv7", "studio-rv8", "studio-free-camera"],
+    by: ["studio-rv0", "studio-rv2", "studio-rv7", "studio-rv8", "studio-free-camera", "render-still"],
     why: "the Studio's films rendered in the page",
   },
   {

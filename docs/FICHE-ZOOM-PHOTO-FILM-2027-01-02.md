@@ -1,6 +1,6 @@
 # Fiche : le zoom net en photo, en film, au drone (Z4, seconde moitié ; 2 janvier 2027)
 
-**Statut : A et B accordés le 2 janvier ; A fait ([avant et après](progress/cadrages/film-zoom-avant-apres.jpg)), B après la mesure du §4.3.** Accord de Sam sur le lot : « ok pour tout ». Suite de [la première moitié](ETUDE-IMAGES-ZOOM-2027-01-01.md).
+**Statut : A en ligne le 2 janvier (`252df8a11`, [avant et après](progress/cadrages/film-zoom-avant-apres.jpg)) ; B fait, pas encore envoyé : ses images attendent Sam (§5).** Accord de Sam sur le lot : « ok pour tout ». Suite de [la première moitié](ETUDE-IMAGES-ZOOM-2027-01-01.md).
 
 **En bref.** La photo enregistrée est déjà nette. Deux choses ne le sont pas : le « Rendu » d'une image, et le relief d'un film, déformé par un défaut déjà en ligne. Le drone et la caméra secondaire n'ont rien à
 corriger.
@@ -12,7 +12,8 @@ Essayé dans la vraie page (MacBook, Cervin, champ 9°, tuiles du disque) ; [pla
 | D'où vient l'image | Photos fines | Relief fin | État |
 |---|---|---|---|
 | Vue du jeu | oui | oui | bon |
-| Image enregistrée en PNG (le bouton du mode photo appelle la même fonction, lu dans le code) | oui | oui | bon |
+| Image enregistrée en PNG, hors du mode photo | oui | oui | bon |
+| Mode photo, vue immobile | **non** | **non** | *corrigé le 2 janvier :* je l'avais dite bonne ; l'ancien calcul y reprend l'image au bout d'un moment (lu dans le code, pas comparé en image) |
 | **« Rendu » d'une image**, hors ligne | **non** | **non** | même flou avec et sans le zoom net |
 | **Film du Studio**, coupé net de 45° à 9° | oui, dès la première image | **déformé** | grands triangles jusqu'à la 30ᵉ et dernière image |
 | Drone vu de dehors | même chemin que la vue | même chemin | le champ suit le zoom (6° dessinés) ; pas d'image comparée |
@@ -57,3 +58,49 @@ Essayé dans la vraie page (MacBook, Cervin, champ 9°, tuiles du disque) ; [pla
 3. **Rattrapage de la première moitié** : elle a été mesurée à 1 500 points de large. Je mesure son coût sans zoom et au zoom à 2250 × 1461, puisque le programme du sol paie le code qu'il contient.
 
 kerr-mini et iPad : « non mesuré ». Aucune charge de l'IGN prévue : le Cervin et les tuiles du disque suffisent.
+
+## 5. B : ce qui est fait
+
+**Planches** : [écran, ancien et nouveau rendu](progress/cadrages/rendu-image-avant-apres.jpg) (Cervin, Golden Gate de jour et au couchant, San Francisco de jour et de nuit, Pacifique à 12 km) ;
+[la limite, des deux côtés](progress/cadrages/rendu-image-limite.jpg) (25, 35 et 50 km).
+
+**La limite : 30 km d'altitude** (`tiers.ts STILL_GAME_TOP_KM`). Sam : « faut prendre le meilleur ». Les deux rendus comparés sur les mêmes vues, de 3 à 97 km :
+
+| Altitude | Le meilleur | Pourquoi |
+|---|---|---|
+| 0 à 12 km | dessin du jeu, nettement | l'ancien n'a ni bâtiments, ni câbles de pont, ni lumières de nuit ; eau d'une autre couleur, arbres reflétés au milieu de la baie, encore noir après 90 s au Cervin |
+| 25 km | dessin du jeu sur les côtes, ancien pour les nuages lointains | l'ancien montre les carrés de la photo satellite dans la baie ; ses nuages lointains sont plus nets |
+| 35 km | à peu près égaux | le dessin du jeu a le reflet du Soleil sur la mer, avec de fines rayures au loin ; l'ancien n'a ni l'un ni les autres |
+| 50 à 97 km | ancien | nuages et contrastes plus nets, pas de marches sur la mer lointaine, pas de fausses flaques sur les marais, même au zoom |
+
+Au-dessus de 30 km, rien ne change : à 106 km, ancien et nouveau « Rendu » sont identiques au point près. Un autre monde que la Terre (Lune, Mars) : le dessin du jeu partout où l'écran l'utilise ; pas essayé en image.
+
+**Ce qu'il a fallu corriger en route**
+- L'image attend la mer proche, que rien n'attendait : l'eau sortait grise. Le moteur suit l'horloge de la page pendant l'attente, puis elle se fige ; l'heure du jeu ne bouge pas.
+- L'attente dure tant que des données arrivent : deux minutes au plus, arrêt après 30 s sans rien de nouveau, et la fenêtre le dit.
+- Les lampes de nuit gardent leur taille en points de l'image demandée ; sinon elles éclairaient quatre fois moins. Elles restent plus fines qu'à l'écran, qui dessine plus petit puis agrandit.
+- Lancé du mode photo, le rendu garde le dessin du jeu. Une vidéo demandée pendant qu'une image est affichée prend sa place.
+- L'EXR près de la mer échouait, sur la vue du jeu aussi : corrigé.
+
+**Plafonds** (M1 Max) : 1 600 × 900 et 8 sous-images, données arrivées : 1 à 3 s, un cas à 7,7 s au couchant (10 permis ; durées relevées pendant les essais, pas une mesure au calme). 4K : 5 s, dessiné à 71 % de la taille × 2, sans erreur
+de la carte. Jeu et films : un facteur 1 de plus sur la taille des lampes dans le programme du décor, `trace.wgsl` inchangé ; **coût non mesuré**, attendu nul. L'EXR sort à la taille dessinée (3 200 × 1 800 pour 1 600 × 900).
+
+**Gardes** : `tests/studio-still.test.ts` ; `tests/e2e/render-still.e2e.test.ts` (l'image à 0,9–1,1 sur 255 de l'écran, l'ancien calcul à 13 ; mode photo, pause, reprise, arrêt, vidéo, 4K, EXR et 16 bits, 29 et 31 km).
+
+**Pas établi** : au-dessus de Toulon à 25 km, une petite plaque grise sur la mer, dans le nouveau rendu seul. 200 tuiles de l'IGN manquaient au disque ce jour-là ; rien de tel à San Francisco, données complètes. À refaire avec elles.
+kerr-mini, iPad et Lune : non essayés.
+
+## 6. Où la Terre proche passe encore par l'ancien calcul
+
+Par lecture du code le 2 janvier, rien n'est corrigé ici.
+
+| Où | Ce que voit le joueur |
+|---|---|
+| **Mode photo**, vue immobile, et son PNG (`main.ts` `rasterHold`) | l'image nette est reprise par l'ancien calcul au bout d'un moment |
+| À pied, loin de la mer | sol par l'ancien calcul |
+| Vidéo d'une prise (« take »), surimpression de poses | chaque image par l'ancien calcul |
+| Au-delà de 70° de latitude | sol par l'ancien calcul, au jeu et au « Rendu » |
+| Réglage « Traced (classic) » | le joueur peut encore le choisir |
+| Carte graphique sous 22 textures par programme, ou vue de plus de 4,2 millions de points | ancien calcul en permanence |
+| Relief réel coupé, polarisation, autre bande que le visible | ancien calcul |
+| Sonde de lumière | rien : elle n'éclaire que les reflets |

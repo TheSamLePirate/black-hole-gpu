@@ -1722,7 +1722,9 @@ The other members tests read:
 | `adapter` | object \| null | the GPU adapter: `vendor`, `architecture`, `device`, `description`, `fallback`, `features` (sorted), `limits` |
 | `device` | GPUDevice | the WebGPU device (private in the source; read at run time: `device.features.has(…)`, `device.limits`) |
 | `frameTelemetry` | getter | the same figures as `gpu.frames()` |
-| `offlineActive` | boolean | an offline render is running |
+| `offlineActive` | boolean | an offline render is running — or an image the Studio makes of it near the ground (Render › image, 2 Jan 2027: `offlineScene` is then null) |
+| `stillView` | `{ raster, earth, altKm }` (read-only) | what Render › image chooses its drawing by (`studio/tiers.ts` `stillByGame`): the game's under 30 km of the Earth, else the offline tracer |
+| `lightScale` | number | the drawn pixels of one pixel of the image made, for the night's lamps' least size; 1 but while the Studio makes an image |
 | `offlineState` | `{ width, height, progress, spp, targetSpp, elapsed, eta, paused, done, error? }` \| null | the running offline render's progress |
 | `startOffline(s, time, opts)` / `cancelOffline()` | methods | start or cancel an offline render (used by `render` and `video`) |
 | `exportPNG(s)` / `exportRGBA(s, shown?)` | Promise | the current image as a PNG Blob, or RGBA pixels `{ data, width, height }`. The live view: `exportPNG` as the screen shows it — the temporal upsampling's image at the canvas's size where it ran (PLAN-J5 J5-4, 15 Nov 2026; before, the native image at the render's scale, 0.75 of the screen) —; `exportRGBA` the native image (a size that holds from frame to frame: the time-lapses), `shown` true as the screen shows it. An offline render: its own size. The upsampling's state is put back after (an export no longer drops its history) |

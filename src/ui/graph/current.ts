@@ -65,6 +65,7 @@ export const CURRENT_UI_GRAPH: UiGraph = {
     "soho-visit",
     "studio",
     "studio-nohud",
+    "studio-still",
     "telescope-clean",
     "telescope-open",
     "title-open",
