@@ -15455,6 +15455,12 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   get rasterInView() {
     return this.rasterEligibleNow;
   }
+  /** the live view as Render › image chooses its drawing by it (studio/tiers.ts stillByGame) */
+  get stillView() {
+    const near = this.lastNear;
+    const earth = !!near && this.lastBodies[near.index]?.id === "earth";
+    return { raster: this.rasterInView, earth, altKm: this.liveAltKm };
+  }
   /** the near Earth drawn by the raster pipeline in the last camera frame (main.ts: its render scale in motion) */
   get rasterPrimaryNow() {
     return this.rasterPrimaryOn;
@@ -18287,10 +18293,14 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** Scene-referred linear radiance (× exposure) as half-float OpenEXR: no bloom, no tone mapping. */
   async exportEXR(s: Settings): Promise<Blob> {
     const t = this.exportTarget();
-    const enc = this.device.createCommandEncoder();
-    this.writeResolve(t, s);
-    this.encodePost(enc, t, s);
-    this.device.queue.submit([enc.finish()]);
+    // (the live image has had its post chain — encodeExport's rule —: run again it blurred its history twice, and by the sea, whose
+    // near water cuts the frame's own encoder, already finished, it was refused)
+    if (t !== this.live) {
+      const enc = this.device.createCommandEncoder();
+      this.writeResolve(t, s);
+      this.encodePost(enc, t, s);
+      this.device.queue.submit([enc.finish()]);
+    }
     const half = new Uint16Array((await this.readTexture(t.hdr, t.width, t.height, 8)).buffer);
     const k = 2 ** this.ev(s) / preExposure(this.ev(s));
     const f = new Float32Array(half.length);

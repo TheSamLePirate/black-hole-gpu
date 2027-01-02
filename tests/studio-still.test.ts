@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { meanSrgb } from "../src/studio/accumulate";
 import { Studio, type StudioDeps } from "../src/studio/studio";
-import { stillImages } from "../src/studio/tiers";
+import { STILL_GAME_TOP_KM, stillByGame, stillImages } from "../src/studio/tiers";
 
 const G = globalThis as unknown as Record<string, unknown>;
 const was = { OffscreenCanvas: G.OffscreenCanvas, ImageData: G.ImageData, document: G.document };
@@ -187,6 +187,15 @@ test("the pause holds between two sub-images; a stop under a pause ends it, no i
   expect(await end).toMatchObject({ stopped: true, error: null });
   expect(shown).toBe(false);
   expect(studio.active).toBe(false);
+});
+
+test("the game's drawing near the ground and on other worlds; the tracer's from higher and where no raster draws", () => {
+  const v = { raster: true, earth: true, altKm: 1 };
+  expect(stillByGame(v)).toBe(true);
+  expect(stillByGame({ ...v, altKm: STILL_GAME_TOP_KM - 0.1 })).toBe(true);
+  expect(stillByGame({ ...v, altKm: STILL_GAME_TOP_KM })).toBe(false);
+  expect(stillByGame({ ...v, earth: false, altKm: 1e4 })).toBe(true);
+  for (const altKm of [1, 90]) expect(stillByGame({ raster: false, earth: true, altKm })).toBe(false);
 });
 
 test("the sub-images grow with the samples asked, within the Studio's sixteen", () => {

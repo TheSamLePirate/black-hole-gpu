@@ -11,7 +11,7 @@ import { readPng } from "./lib/png";
 //    The same from the photo mode, where a still view is otherwise refined by the tracer;
 // 2. a pause holds the images in, Resume goes on, Restart makes it again, a stop before the end leaves nothing;
 // 3. 4K: the file at 3840 × 2160, the dialog says at what size it was drawn;
-// 4. the same view under the raster's ceiling and above it: the Studio, then the offline tracer.
+// 4. the same view at 29 and at 31 km, and over the raster's ceiling: the Studio, then the offline tracer (tiers.ts STILL_GAME_TOP_KM).
 // Shots in remote-results/render-still/.
 
 const OUT = process.env.RENDER_STILL_OUT ?? "remote-results/render-still";
@@ -61,9 +61,10 @@ const start = (w: number, h: number) =>
     if (!q("r-autosave").checked) q("r-autosave").click(); q("r-start").click(); return 1; })()`);
 const click = (id: string) => app.js(`(document.getElementById("${id}").click(), 1)`);
 const at = () =>
-  app.js<{ studio: boolean; traced: boolean; offline: boolean; done: boolean; spp: number; files: number; said: string }>(
+  app.js<{ studio: boolean; traced: boolean; offline: boolean; done: boolean; spp: number; files: number; film: number; said: string }>(
     `({ studio: !!__bh.studio.state()?.running, traced: !!__bh.renderer.offlineScene, offline: __bh.renderer.offlineActive,
       done: !!__bh.renderer.offlineState?.done, spp: __bh.renderer.offlineState?.spp ?? 0, files: __files.length,
+      film: __bh.studio.state()?.running ? (__bh.studio.state().frames ?? 0) : 0,
       said: document.getElementById("r-status").textContent })`,
   );
 const until = async (what: string, ok: (s: Awaited<ReturnType<typeof at>>) => boolean, ms = 60_000) => {
@@ -110,6 +111,12 @@ test.skipIf(!E2E)(
     await app.snap(`${OUT}/dialog.png`);
     const made = readPng(png);
     expect([made.width, made.height]).toEqual([w, h]);
+    // (its 16 bits and its linear light too — by the sea, whose water cuts the frame in two —: no error of the GPU)
+    await click("r-png16");
+    await click("r-exr");
+    await until("the two other files", (q) => q.files === 3, 20_000);
+    expect(await app.js<number[]>(`__files.map((b) => b.size > 100000 ? 1 : 0)`)).toEqual([1, 1, 1]);
+    expect(await app.js<number>(`__bh.renderer.gpuErrors`)).toBe(0);
     await click("r-stop");
     await until("the game back", (q) => !q.studio && !q.offline);
     expect(await game()).toBe(before);
@@ -167,6 +174,14 @@ test.skipIf(!E2E)(
     await click("r-stop");
     const s = await until("stopped", (q) => !q.studio && !q.offline);
     expect(s.files).toBe(2);
+    // (a video asked while an image is shown: the image gives way, the film is made)
+    await start(1280, 720);
+    await until("shown and saved", (q) => q.files === 1);
+    await app.js(`(document.getElementById("v-duration").value = 1, document.getElementById("v-draft").click(), 1)`);
+    const film = await until("the film under way", (q) => q.film > 1 || /⚠/.test(q.said), 60_000);
+    expect(film.said).not.toContain("⚠");
+    await click("v-stop");
+    await until("the game back", (q) => !q.studio && !q.offline);
   },
   120_000,
 );
@@ -188,10 +203,11 @@ test.skipIf(!E2E)(
 );
 
 test.skipIf(!E2E)(
-  "the raster's ceiling: the Studio under it, the offline tracer above it",
+  "the limit, 30 km: the Studio under it, the offline tracer above it",
   async () => {
     for (const [km, studio] of [
-      [97, true],
+      [29, true],
+      [31, false],
       [103, false],
     ] as const) {
       await view(46, 7.6, km * 1000, 200, -35, 45);

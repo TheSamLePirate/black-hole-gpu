@@ -146,6 +146,13 @@ export function fitRatio(width: number, height: number, ratio: number, maxDim: n
   return { ratio: fit, scale, lowered: fit < ratio - 1e-9 || scale < 1 };
 }
 
+/** Whether an image (Render › image) is made by the game's drawing, or by the offline tracer. Over the Earth, the better of the two (Sam,
+ *  2 Jan 2027), judged on the same views from 3 to 97 km: under STILL_GAME_TOP_KM the game's — the towns' buildings, the bridges, the
+ *  coasts' water, the Sun's path on the sea, the night's lamps, which the tracer has not —; over it the tracer's — its far clouds
+ *  sharper, its far sea without steps, its marshes without false water. Another world's ground: the game's wherever it draws it. */
+export const STILL_GAME_TOP_KM = 30;
+export const stillByGame = (v: { raster: boolean; earth: boolean; altKm: number }) => v.raster && (!v.earth || v.altKm < STILL_GAME_TOP_KM);
+
 /** One image's sub-images (Render › image, drawn by the raster) for the samples a pixel asked — each is an image of four, at ratio 2. */
 export const stillImages = (spp: number) => Math.min(16, Math.max(4, Math.round(spp / 32)));
 

@@ -19,6 +19,7 @@ import {
   TIERS,
   type TracedIntegrator,
   tierOf,
+  stillByGame,
   stillImages,
 } from "./studio/tiers";
 import { onEscape } from "./ui/keys";
@@ -753,9 +754,9 @@ export function setupRenderDialog(d: DialogDeps) {
     waiting: string;
   } | null = null;
   /**
-   * An image where the raster draws the view — the near Earth, a near body's relief: the offline path traces it ray by ray, without the
-   * zoom's relief nor its photographs, and no traced image near the ground (Sam, 15 Dec 2026) —: the game's own drawing, by the Studio, at
-   * the size asked: the scene as it stands, its data waited for, the mean of several images drawn at twice the size where it fits.
+   * An image near the ground (tiers.ts stillByGame: the offline path traces it ray by ray, without the towns' buildings, the zoom's relief
+   * nor its photographs; no traced image near the ground — Sam, 15 Dec 2026): the game's own drawing, by the Studio, at the size asked:
+   * the scene as it stands, its data waited for, the mean of several images drawn at twice the size where it fits.
    */
   const startStill = (studio: Studio) => {
     const of = stillImages(Number(sppSel.value));
@@ -838,7 +839,7 @@ export function setupRenderDialog(d: DialogDeps) {
       shutter: Math.max(0, Number(shutterIn.value) || 0),
       budgetMs: BUDGETS[budgetSel.value]!,
     };
-    const studio = d.renderer.rasterInView ? d.studio?.() : undefined;
+    const studio = stillByGame(d.renderer.stillView) ? d.studio?.() : undefined;
     autoSave = captureSave !== undefined ? captureSave : autoBox.checked ? "png" : null;
     captureSave = undefined;
     autoSaved = false;
@@ -1023,9 +1024,11 @@ export function setupRenderDialog(d: DialogDeps) {
     if (job.shot === "recording" && (!job.recording || !d.recordings)) return t("No recording yet: ● on the time bar");
     if (job.shot === "director" && !d.director?.available()) return t("The director's cameras film a ship flown: fly one first (F1)");
     // (a picture rendered or rendering: given way — the video takes the renderer)
+    const before = still?.ended;
     if (active) {
       autoSave = null;
-      d.renderer.cancelOffline();
+      if (still) btnStop.click();
+      else d.renderer.cancelOffline();
     }
     // (RV4: the file and the folder asked now, in the click that started the render — a picker needs it; a draft goes to the browser)
     const w = window as {
@@ -1041,7 +1044,7 @@ export function setupRenderDialog(d: DialogDeps) {
           })
         : null;
     const folder = job.png && !job.draft && w.showDirectoryPicker ? w.showDirectoryPicker({ mode: "readwrite" }) : null;
-    void runVideo(job, { file, folder });
+    void runVideo(job, { file, folder }, before);
     return null;
   }
 
@@ -1051,6 +1054,8 @@ export function setupRenderDialog(d: DialogDeps) {
       file: null,
       folder: null,
     },
+    /** the Studio's image given way, ended first: one at a time in the Studio */
+    imageEnded?: Promise<void>,
   ) {
     // (RV4: the pickers answered first — one closed without a choice: no render)
     let pickedFile: FileSystemFileHandle | null = null;
@@ -1062,6 +1067,7 @@ export function setupRenderDialog(d: DialogDeps) {
       status.textContent = `⚠ ${t("No file chosen: the video was not started")}`;
       return;
     }
+    await imageEnded;
     syncSize();
     const shot = job.shot;
     const draft = !!job.draft;
