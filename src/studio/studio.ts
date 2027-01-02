@@ -626,6 +626,7 @@ export class Studio {
         r.clvEvery = rhythm.clv;
       };
       if (o.still) r.stillClock = "page";
+      const liveHeight = r.size.height;
       const oomBefore = r.gpuOutOfMemory;
       this.d.frame({ width, height, ratio, scale: fit.scale, still: !!o.still });
       // (RV8: the near scene centred along the film's route — the first stretch's asked now, made while the route's cells are)
@@ -682,8 +683,8 @@ export class Studio {
         await this.settle(this.d.clock.converge(1), 120_000, pf, false);
         res.preroll = { ms: Math.round(performance.now() - p0), waits: pf.waits, incomplete: pf.incomplete };
       }
-      // (an image: the night's lamps as large on it as the game at that size draws them)
-      if (o.still) r.lightScale = Math.max(1, ratio * fit.scale);
+      // (an image: the night's lamps as large a part of it as of the screen — their whole light kept, whatever the size asked)
+      if (o.still) r.lightScale = Math.max(1, r.size.height / Math.max(liveHeight, 1));
       for (let i = 0; i < n && !run.stop; i++) {
         run.i = i;
         this.tell();

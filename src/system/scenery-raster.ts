@@ -2734,8 +2734,8 @@ export class SceneryRaster {
   /** the least projected radius of a tree drawn [px] (renderer.treeMinPx) — 2.5, not 1.2: the far crowns under 5 px across
    *  the orthophoto's green already, ~1.5–2.5 ms of an M1's frame over a city (TERRE-UNREAL U6) */
   minPx = 2.5;
-  /** the drawn pixels of one pixel of the image made: the night's lamps (streets, cars, signals, turbines) keep at least their pixel and
-   *  a half of that image — at twice its size (Render › image), they gave a quarter of the screen's light; 1 the game's */
+  /** the night's lamps' least size (streets, cars, signals, turbines: a pixel and a half), in the game's: an image drawn larger than the
+   *  screen (Render › image) makes them as many times larger — the same pixel and a half gave it a fraction of their light; 1 the game's */
   lightScale = 1;
   /** parts left out of the visibility pass, to measure them (1 the trees, 2 the buildings' boxes) — the image then wrong */
   debugSkip = 0;

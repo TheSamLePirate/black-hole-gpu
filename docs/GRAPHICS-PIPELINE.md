@@ -370,7 +370,7 @@ Studio :
 **Une image, près du sol (2 janv. 2027)** — aucune passe ni programme nouveaux : Rendu › image, sous 30 km de la Terre ou sur un autre monde dessiné par le raster (`tiers.ts stillByGame`, `renderer.stillView`),
 passe par le Studio (`StudioJob.still`) : 4 à 16 sous-images au ratio 2, moyennées par `studio accumulate`, rien n'avance. Ailleurs, `startOffline` comme avant. L'attente : `readiness`, et la mer proche
 (`near-sea.ts awaited`), tant que quelque chose arrive (120 s au plus, 30 s sans rien). `renderer.stillClock` : l'horloge de la page pendant l'attente, figée ensuite. `renderer.lightScale` (`S.ident.y` du décor raster) : les
-lampes gardent 1,5 point de l'image demandée ; 1 en jeu et en film. La somme se relit (`COPY_SRC`) pour le PNG 16 bits. `exportEXR` ne repasse plus les finitions sur l'image vivante. Mesuré : voir la [fiche](FICHE-ZOOM-PHOTO-FILM-2027-01-02.md) §5.
+lampes prennent la même part de l'image qu'à l'écran (hauteur dessinée / hauteur de l'écran) ; 1 en jeu et en film. La somme se relit (`COPY_SRC`) pour le PNG 16 bits. `exportEXR` ne repasse plus les finitions sur l'image vivante. Mesuré : voir la [fiche](FICHE-ZOOM-PHOTO-FILM-2027-01-02.md) §5.
 
 **Les images tracées convergées (RV3, 5 déc.)** — aucune passe nouvelle : le chemin hors ligne existant (`startOffline`,
 `offlineFrame` : le noyau qualité par bandes, puis `writeResolve`, `encodePost` et l'affichage) servi par l'horloge du film

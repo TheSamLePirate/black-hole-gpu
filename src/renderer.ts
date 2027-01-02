@@ -15355,7 +15355,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   set treeMinPx(px: number) {
     if (this.sceneryRaster) this.sceneryRaster.minPx = px;
   }
-  /** the drawn pixels of one pixel of the image made, for the night's lamps (system/scenery-raster.ts lightScale); 1 the game's */
+  /** how many times larger than the game's the night's lamps are drawn at the least (system/scenery-raster.ts lightScale) */
   get lightScale() {
     return this.sceneryRaster?.lightScale ?? 1;
   }

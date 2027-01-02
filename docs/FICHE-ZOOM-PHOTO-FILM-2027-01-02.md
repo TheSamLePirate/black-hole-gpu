@@ -64,13 +64,13 @@ kerr-mini et iPad : « non mesuré ». Aucune charge de l'IGN prévue : le Cervi
 **Planches** : [écran, ancien et nouveau rendu](progress/cadrages/rendu-image-avant-apres.jpg) (Cervin, Golden Gate de jour et au couchant, San Francisco de jour et de nuit, Pacifique à 12 km) ;
 [la limite, des deux côtés](progress/cadrages/rendu-image-limite.jpg) (25, 35 et 50 km).
 
-**La limite : 30 km d'altitude** (`tiers.ts STILL_GAME_TOP_KM`). Sam : « faut prendre le meilleur ». Les deux rendus comparés sur les mêmes vues, de 3 à 97 km :
+**La limite : 30 km d'altitude, provisoire** (`tiers.ts STILL_GAME_TOP_KM`) : à revoir sur la planche vue de haut que Sam demande (nuages et terres, de 30 km à la Terre entière). Sam : « faut prendre le meilleur ». Les deux rendus comparés sur les mêmes vues, de 3 à 97 km :
 
 | Altitude | Le meilleur | Pourquoi |
 |---|---|---|
 | 0 à 12 km | dessin du jeu, nettement | l'ancien n'a ni bâtiments, ni câbles de pont, ni lumières de nuit ; eau d'une autre couleur, arbres reflétés au milieu de la baie, encore noir après 90 s au Cervin |
 | 25 km | dessin du jeu sur les côtes, ancien pour les nuages lointains | l'ancien montre les carrés de la photo satellite dans la baie ; ses nuages lointains sont plus nets |
-| 35 km | à peu près égaux | le dessin du jeu a le reflet du Soleil sur la mer, avec de fines rayures au loin ; l'ancien n'a ni l'un ni les autres |
+| 35 km | dessin du jeu sous un Soleil bas et sur les côtes ; ancien pour les nuages lointains | l'ancien perd tout le reflet du Soleil sur la mer et garde des bandes vertes dans la baie ; le dessin du jeu a de fines rayures sur la mer au loin |
 | 50 à 97 km | ancien | nuages et contrastes plus nets, pas de marches sur la mer lointaine, pas de fausses flaques sur les marais, même au zoom |
 
 Au-dessus de 30 km, rien ne change : à 106 km, ancien et nouveau « Rendu » sont identiques au point près. Un autre monde que la Terre (Lune, Mars) : le dessin du jeu partout où l'écran l'utilise ; pas essayé en image.
@@ -78,7 +78,7 @@ Au-dessus de 30 km, rien ne change : à 106 km, ancien et nouveau « Rendu » so
 **Ce qu'il a fallu corriger en route**
 - L'image attend la mer proche, que rien n'attendait : l'eau sortait grise. Le moteur suit l'horloge de la page pendant l'attente, puis elle se fige ; l'heure du jeu ne bouge pas.
 - L'attente dure tant que des données arrivent : deux minutes au plus, arrêt après 30 s sans rien de nouveau, et la fenêtre le dit.
-- Les lampes de nuit gardent leur taille en points de l'image demandée ; sinon elles éclairaient quatre fois moins. Elles restent plus fines qu'à l'écran, qui dessine plus petit puis agrandit.
+- Les lampes de nuit prennent la même part de l'image qu'à l'écran, quelle que soit la taille demandée ; sinon elles éclairaient plusieurs fois moins. À San Francisco, elles restent un peu plus fines et moins vives que l'écran.
 - Lancé du mode photo, le rendu garde le dessin du jeu. Une vidéo demandée pendant qu'une image est affichée prend sa place.
 - L'EXR près de la mer échouait, sur la vue du jeu aussi : corrigé.
 
@@ -87,7 +87,8 @@ de la carte. Jeu et films : un facteur 1 de plus sur la taille des lampes dans l
 
 **Gardes** : `tests/studio-still.test.ts` ; `tests/e2e/render-still.e2e.test.ts` (l'image à 0,9–1,1 sur 255 de l'écran, l'ancien calcul à 13 ; mode photo, pause, reprise, arrêt, vidéo, 4K, EXR et 16 bits, 29 et 31 km).
 
-**Pas établi** : au-dessus de Toulon à 25 km, une petite plaque grise sur la mer, dans le nouveau rendu seul. 200 tuiles de l'IGN manquaient au disque ce jour-là ; rien de tel à San Francisco, données complètes. À refaire avec elles.
+**Une plaque grise sur la mer**, Toulon à 25 km, dans le nouveau rendu seul : la photo aérienne de l'IGN est vide au large, en blanc pur, et ce blanc est pris pour la couleur de la mer (tuile 13/4237/3007 relue sur le
+disque ; aucune tuile ne manquait). Le rendu, plus fin que l'écran, va la chercher. Pas corrigé : registre.
 kerr-mini, iPad et Lune : non essayés.
 
 ## 6. Où la Terre proche passe encore par l'ancien calcul

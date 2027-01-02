@@ -238,7 +238,7 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 ### Un film commence sans la mer proche, et ses lampes de nuit sont quatre fois trop faibles (relevé le 2 janvier 2027)
 
 - **La mer** : elle met environ 15 s à se préparer près d'une côte ; `readiness.ts` ne la connaît pas. Les premières images d'un film lancé aussitôt ont l'eau du large, d'une autre couleur.
-- **Les lampes** (rues, voitures, feux) : au moins 1,5 point *dessiné*. Un film au ratio 2 leur donne le quart de la surface. Le « Rendu » d'une image a `renderer.lightScale` ; pas les films.
+- **Les lampes** (rues, voitures, feux) : au moins 1,5 point *dessiné*. Un film au ratio 2 leur donne le quart de la surface. Le « Rendu » d'une image a `renderer.lightScale` (la même part d'image qu'à l'écran) ; pas les films.
 - **Pas corrigé** : les deux changent les films.
 
 ### Entre 30 et 100 km, l'écran est moins bon que l'ancien calcul sur trois points (relevé le 2 janvier 2027)
@@ -246,9 +246,11 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 - **Vu** ([planche](progress/cadrages/rendu-image-limite.jpg)) : des marches de couleur sur la mer lointaine, de fines rayures sous un Soleil bas, des nuages lointains plus flous. Causes pas cherchées.
 - **Fausses flaques** : les marais au nord de la baie de San Francisco, sous le niveau de la mer, se couvrent de plaques d'eau grises.
 
-### Une plaque grise sur la mer, Toulon à 25 km (relevé le 2 janvier 2027)
+### Plaques claires sur la mer, au large des côtes françaises : la photo de l'IGN y est vide (relevé le 2 janvier 2027)
 
-- **Vu** une fois, au « Rendu » seul, avec 200 tuiles de l'IGN absentes du disque. L'ancien calcul en montre de bien plus grandes de 3 à 12 km. **Cause pas établie** : à refaire avec les tuiles.
+- **Vu** : Toulon à 25 km, au « Rendu » d'une image ; l'ancien calcul en montre de bien plus grandes de 3 à 12 km (cause supposée la même, pas vérifiée). Pas vu à l'écran, qui s'arrête à des tuiles moins fines.
+- **Cause** (fichiers relus) : au large, `ORTHOIMAGERY.ORTHOPHOTOS` rend du blanc pur là où il n'y a pas de photo ; la tuile 13/4237/3007 l'est à plus de neuf dixièmes. Ce blanc est gardé comme couleur du sol, et la mer le laisse voir.
+- **Piste** : au décodage, un blanc pur en mer compte comme « pas de photo » et garde la tuile plus large. Ne pas toucher à la neige : ne le faire que sous le masque de la mer. Images à montrer avant l'envoi.
 
 ### Le sol lointain saute quand une grille avance (mesuré le 2 janvier 2027)
 
