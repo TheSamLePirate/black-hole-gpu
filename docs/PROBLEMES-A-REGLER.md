@@ -222,7 +222,7 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 
 - **Lu, pas mesuré** (`renderer.ts`, lectures de `frameMs()`) : carte d'ombre du relief redessinée (`sunBuildsAt`), sonde de lumière (`probeAt`, `keyLight`), marée, couleurs du sol (`imageryAt`), exposition après un changement de
   scène (`sceneAt`). Ils ne se déforment pas, ils tardent de quelques secondes de film.
-- **Vu une fois** : au Cervin, le film est plus sombre que la vue (neige grise au lieu de blanche). L'exposition est peut-être l'un de ces rythmes, à vérifier.
+- **Pas l'exposition** : au Cervin, le film a la luminosité de l'image enregistrée à 1 niveau sur 255 près ; seule la capture d'un écran HDR est plus claire.
 - **Piste** : une seule horloge pour le moteur, qui garde son élan au départ et à la fin d'un film. Plus large que le défaut ci-dessus : elle changerait tous les films.
 
 ### Le « Rendu » d'une image près du sol reste flou au zoom (relevé le 2 janvier 2027)
