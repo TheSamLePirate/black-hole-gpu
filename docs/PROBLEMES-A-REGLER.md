@@ -220,8 +220,8 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 ### La hauteur d'une piste dépend un peu du relief chargé, donc de la vue (relevé le 2 janvier 2027)
 
 - **Vu** (`tests/zoom-contact.test.ts`) : la hauteur d'une piste du monde est la médiane du relief chargé dessous. Ce relief change avec l'altitude de la caméra, son regard et le zoom ; la hauteur aussi.
-- **En vrai, presque rien** : sur 81 pistes françaises lues dans les tuiles du disque, une seule s'écarte de plus de 0,3 m entre deux niveaux du plus fin au niveau 13 (0,4 m, à Roissy), et le jeu ne déplace une piste qu'au-delà
-  de 0,3 m. Une piste de montagne varie de 1,8 m avec le niveau 12, dessiné de très haut seulement.
+- **En vrai, peu** : sur 67 pistes françaises comparables dans les tuiles du disque, trois s'écartent de plus de 0,3 m entre deux niveaux du plus fin au niveau 13 (LFBZ 0,4 m, Roissy 0,5 m, Megève 1,0 m), et le jeu ne déplace
+  une piste qu'au-delà de 0,3 m. Avec le niveau 12, dessiné de très haut seulement, l'écart va jusqu'à 2,7 m (LFLJ, en montagne).
 - **Piste, si un saut se voit un jour** : mesurer toujours sur un même niveau. Cela changerait la hauteur de toutes les pistes : pas fait.
 
 ### ~~Un film qui commence au zoom déforme le relief~~ : corrigé (2 janvier 2027)

@@ -244,8 +244,8 @@ test("beside a survey's edge too: the ground held under a craft is joined to its
 const sampler = (t: EarthTiles) => earthHeightSampler(new Int16Array(64 * 32), 64, 32, (q, foot) => t.groundAt(q, foot), runwayGrade);
 
 test("ten runways keep their level, zoomed or not, looked at or not, near and from above", async () => {
-  // (the level one relief's tiles give a strip against the next one's: 0 to 0.1 m from z 13 to z 17, 81 French strips read on the disk's
-  // tiles, 2 Jan 2027 — one at 0.4 m. Taken at 0.05 m a level; 1 m a level: the witness)
+  // (the level one relief's tiles give a strip against another's, z 13 to z 17: 0.3 m at most for 64 of 67 French strips read on the disk's
+  // tiles, 2 Jan 2027 — 1.0 m at Megève. Taken at 0.05 m a level; 1 m a level: the witness)
   const spread = async (step: number) => {
     perLevel = step;
     made.clear();
