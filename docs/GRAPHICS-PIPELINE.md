@@ -32,8 +32,11 @@ Windows/D3D12. Les numéros de ligne sont ceux de `da4e75bd`.
   vagues sur un sol sec de moins de 0,8 m. Lecture de plus : une tuile par pixel bas, coût non mesuré à part.
 - **`trace.wgsl shoreBehind`** (1er janv. 2027, `fix/rive-pente`) : un pixel dit mer alors que son triangle est à plus de 0,65 m suit son rayon plus loin, six lectures du relief au plus ; la terre qu'il y rencontre donne la matière
   (`gqS`, `hS`, dans `shadeLite` comme dans le noyau de matière séparé). Le petit noyau sous la mer proche rend la tuile. Levier : `shoreSwellAblate` 32.
-  Coût (M1 Max, 1440×810, 1er janv. 2027 16:24 UTC, `db90b562c`, `probes/shore-slope-cost`, deux noyaux échangés dans une page, ± une erreur type) : rivage de Marin, mer proche éteinte, −0,04 ± 0,05 ms sur 22,8 (A/A 0,03 ± 0,04).
-  Mer proche allumée : 0,07 ± 0,24 ms (A/A −0,35 ± 0,33), trop de bruit pour conclure. Au large et en montagne : non mesuré (machine en « Heavy », deux passages refusés). kerr-mini : non mesuré. À mesurer sur un Mac sans autre session : `COST_REST=1` d'abord (la pause et le témoin), puis `COST_VIEWS="montagne;large;rivage, mer proche allumée"`.
+  Coût (M1 Max, **2250×1461**, la définition du joueur, 2 janv. 2027 02:25 UTC, `d2f9c59fc`, `probes/shore-slope-cost`, deux noyaux échangés dans une page, 20 tours, temps de l'image entière, ± une erreur type, [relevés](progress/rive-pente/cout-2027-01-02.json)) :
+  montagne, sans mer, **+0,51 ± 0,06 ms** sur 32,8 (A/A −0,14 ± 0,06) ; large +0,20 ± 0,12 sur 27,4 (A/A 0,09 ± 0,13) ; rivage, mer proche, +0,31 ± 0,06 sur 35,2 (A/A 0,02 ± 0,11) ; rivage, mer proche éteinte, +0,34 ± 0,05 sur 32,5, machine en « Moderate », à refaire.
+  Témoin vu sur les quatre vues. La règle ne sert pas en montagne : c'est sans doute le noyau plus gros qui coûte (supposé). Limite de 0,3 ms dépassée en montagne, pas prouvée au large. kerr-mini : non mesuré.
+  *Périmé* (M1 Max, 1800×1169 et non 1440×810, 1er janv. 2027 16:24 UTC, `db90b562c`, `probes/shore-slope-cost`, deux noyaux échangés dans une page, ± une erreur type) : rivage de Marin, mer proche éteinte, −0,04 ± 0,05 ms sur 22,8 (A/A 0,03 ± 0,04).
+  Mer proche allumée : 0,07 ± 0,24 ms (A/A −0,35 ± 0,33), trop de bruit pour conclure.
 - **`shadeLite` sort tôt** sous la mer proche (eau entière), et pour tout le sol de la Terre vu de sous l'eau. L'eau calme derrière le rivage reste ombrée.
 - **Limites** : z < 12 tel quel ; zones hors ligne sans fonds (lit en pente douce) ; le bâti étalé par le radar reste derrière les plages.
 

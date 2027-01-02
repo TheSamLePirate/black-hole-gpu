@@ -406,6 +406,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-02 02:25 UTC — Le coût du littoral en pente, mesuré sur un Mac au calme : au-dessus de la limite en montagne (§8)
+
+- Contribution à la destination : un chiffre prouvé par son témoin et son A/A, à la définition du joueur, à la place d'un « non mesuré ».
+- Réalisé (`fix/butte-lidar`, sonde et documents, rien dans `src/`) : `probes/shore-slope-cost` à 2250×1461, témoin renforcé, pauses sans dessin.
+- Mesuré (M1 Max, `d2f9c59fc`, [relevés](docs/progress/rive-pente/cout-2027-01-02.json)) : montagne +0,51 ± 0,06 ms (limite 0,3 dépassée) ; large +0,20 ± 0,12 (limite 0,3 pas prouvée) ; rivage avec mer proche +0,31 ± 0,06 (limite 0,5 tenue).
+- Corrige l'entrée du 1er janvier, 16:45 UTC : « rivage, mer proche éteinte, −0,04 ms » était à 1800×1169, sur un code plus ancien ; refait ici, +0,34 ± 0,05, la machine en « Moderate ».
+- Limites : la cause (le noyau plus gros) est supposée ; kerr-mini non mesuré.
+- Suite : gardée telle quelle pour l'instant ; au prochain travail sur ce noyau, sortir la règle du gros noyau, 0,5 ms au mieux.
+
 ### 2027-01-02 02:05 UTC — Les arbres lointains et les bâtiments de l'IGN posés sur le sol dessiné (§7, §8, §19 ; `feat/arbres-poses`)
 
 - Contribution à la destination : le décor lointain tient au sol que l'image montre ; le monde garde ses hauteurs exactes de près, et la collision ne change pas.

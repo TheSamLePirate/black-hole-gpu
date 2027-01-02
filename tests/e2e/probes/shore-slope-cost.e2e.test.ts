@@ -1,7 +1,8 @@
 // probe-perf — what the land behind a shore's triangle costs (trace.wgsl shoreBehind): the whole image's time with the ground's kernels as they are and
 // with the same kernels without the rule, exchanged in one page (lib/kernel-swap.ts) over frozen views, turn about in short blocks; the kernels as
 // they are compiled a second time are the A/A. Views: a mountain and the open sea, no shore; a shore, the near sea on, then off.
-// The witness: the rule's walk done by every pixel must be seen on each view, and the two kernels' images must differ at the shore.
+// The witness: the rule's walk done four times by every pixel must be seen on each view, and the two kernels' images must differ at the shore.
+// The image is the player's: the whole screen at their default ratio, 1.25 (the harness' page has 1), its size in each line.
 // A view is measured only with its data in, and from a GPU under COST_COOL °C (no image drawn meanwhile); refused if the machine leaves « Nominal ».
 // COST_REST=1: the pause alone, on the first view, no figure of cost: after 40 s the GPU is idle and cooler, then the witness is seen.
 // What a pass teaches: the method sees (witness), the exchange acts; the figures are read — the difference, the A/A, their standard errors.
@@ -26,6 +27,7 @@ const ASKED = (process.env.COST_VIEWS ?? "").split(";").filter(Boolean);
 const WAYS = ["new", "old", "same", "more"] as const;
 const ROUNDS = Number(process.env.COST_ROUNDS ?? 20);
 const COOL = Number(process.env.COST_COOL ?? 60);
+const WAIT = Number(process.env.COST_WAIT ?? 150);
 /** page code: the image's time over some 0.55 s of a way, its first images left out */
 const BLOCK = (way: string) => `(async () => { const r = __bh.renderer, f = () => new Promise((q) => requestAnimationFrame(q));
   __swap("${way}");
@@ -60,7 +62,7 @@ test.skipIf(!E2E)(
     const app = await App.boot({ width: 1440, height: 810, hash: "scene=game:artemis", tiles: true, initScript: `${REST};${SWAP}` });
     try {
       await app.waitFor("__bh.camera.piloting", 60_000);
-      await app.js(`(() => { Object.assign(__bh.settings, { traffic: false, autosave: false, sound: false, weather: "fair", wind: 0, tide: "mean", dynamicResolution: false, animate: true, earthPipeline: "raster", fpsCap: 120 });
+      await app.js(`(() => { Object.assign(__bh.settings, { traffic: false, autosave: false, sound: false, weather: "fair", wind: 0, tide: "mean", dynamicResolution: false, pixelRatio: 1.25, animate: true, earthPipeline: "raster", fpsCap: 120 });
         __bh.renderer.debugSkipShip = true; document.body.classList.add("hide-ui");
         __bh.renderer.seaOverride = { wind: { hs: 0.3, tp: 3.5, to: 0.5 }, swell: { hs: 0.8, tp: 8, to: 0.5 }, source: "marine" }; return 1; })()`);
       const wrong: string[] = [];
@@ -93,6 +95,7 @@ test.skipIf(!E2E)(
           shots[way] = readPng(new Uint8Array(await Bun.file(`${OUT}/${way}.png`).arrayBuffer())).data;
         }
         const apart = (a: Uint8Array, b: Uint8Array) => a.reduce((s, v, i) => s + (Math.abs(v - b[i]!) > 40 ? 1 : 0), 0);
+        const size = await app.js<string>("((c) => c.width + '×' + c.height)(__bh.renderer.canvas ?? document.querySelector('canvas'))");
         await app.js("__rest(true)");
         if (process.env.COST_REST) {
           const hot = thermalNow();
@@ -110,11 +113,11 @@ test.skipIf(!E2E)(
             for (const way of k % 2 ? (["more", "new"] as const) : (["new", "more"] as const))
               (way === "new" ? a : w).push(await app.js<number>(BLOCK(way)));
           const [seen, err] = paired(w, a) as [number, number];
-          console.log(`  TÉMOIN ${name} : ${seen} ± ${err} ms`);
+          console.log(`  TÉMOIN ${name}, ${size} : ${seen} ± ${err} ms`);
           expect(seen).toBeGreaterThan(3 * err);
           return;
         }
-        if (!(await cooled(COOL, 150))) {
+        if (!(await cooled(COOL, WAIT))) {
           wrong.push(`${name}: not measured, the machine too hot`);
           continue;
         }
@@ -123,10 +126,10 @@ test.skipIf(!E2E)(
         const ms: Record<string, number[]> = Object.fromEntries(WAYS.map((w) => [w, []]));
         // (each round its own order: what a way leaves to the next falls on each in turn)
         for (let k = 0; k < ROUNDS; k++) {
-          // (a breath every five rounds, between two whole rounds: the clock kept)
-          if (k && k % 5 === 0) {
+          // (a breath every four rounds, between two whole rounds: the clock kept)
+          if (k && k % 4 === 0) {
             await app.js("__rest(true)");
-            await Bun.sleep(8000);
+            await Bun.sleep(12_000);
             await app.js("__rest(false)");
           }
           for (let i = 0; i < WAYS.length; i++) {
@@ -139,7 +142,7 @@ test.skipIf(!E2E)(
         await Bun.write(`${OUT}/${name.replace(/\W+/g, "-")}.json`, JSON.stringify({ name, ms, heat }));
         const mean = ms.new!.reduce((s, v) => s + v, 0) / ROUNDS;
         console.log(
-          `  COUT ${name} : ${mean.toFixed(2)} ms ; nouveau − ancien ${paired(ms.new!, ms.old!).join(" ± ")} ; A/A ${paired(ms.new!, ms.same!).join(" ± ")} ; témoin ${paired(ms.more!, ms.new!).join(" ± ")} ; images ${apart(shots.new!, shots.old!)} contre ${apart(shots.new!, shots.same!)} (A/A) ; ${kernels.join(", ")} ; pire état ${heat?.worstPressure}, GPU ${heat?.gpuTempMaxC} °C au plus, horloge ${heat?.gpuOfMaxPct?.min} % au moins`,
+          `  COUT ${name}, ${size} : ${mean.toFixed(2)} ms ; nouveau − ancien ${paired(ms.new!, ms.old!).join(" ± ")} ; A/A ${paired(ms.new!, ms.same!).join(" ± ")} ; témoin ${paired(ms.more!, ms.new!).join(" ± ")} ; images ${apart(shots.new!, shots.old!)} contre ${apart(shots.new!, shots.same!)} (A/A) ; ${kernels.join(", ")} ; pire état ${heat?.worstPressure}, GPU ${heat?.gpuTempMaxC} °C au plus, horloge ${heat?.gpuOfMaxPct?.min} % au moins`,
         );
         if (name.startsWith("rivage") && !(apart(shots.new!, shots.old!) > 3 * apart(shots.new!, shots.same!) + 300))
           wrong.push(`${name}: the exchange changes nothing`);
@@ -154,5 +157,5 @@ test.skipIf(!E2E)(
       app.close();
     }
   },
-  1_200_000,
+  2_400_000,
 );
