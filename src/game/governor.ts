@@ -63,6 +63,10 @@ export class Governor {
   private rateFrames = -1;
   private rateAt = 0;
 
+  /** the photo mode's still view near the ground at the pixel ratio asked, not the machine's budget for a flight (main.ts resize): its PNG is
+   *  that image; let go as it moves */
+  photoFull = false;
+
   constructor(private d: GovernorDeps) {}
 
   // (the raster pipeline draws the near Earth: its render scale in motion — earthRasterScale, 75 % by default, upscaled by
@@ -81,7 +85,7 @@ export class Governor {
   rasterScale(): number | null {
     const { renderer, settings } = this.d;
     return this.rasterOn() && !dynamicResolutionOn(settings) && settings.earthRasterScale < 1
-      ? this.heldFor > 0.4 && !renderer.rasterHold
+      ? this.heldFor > 0.4 && (!renderer.rasterHold || renderer.photoStill)
         ? 1
         : this.movingFor > 0.15
           ? this.rasterTop()
@@ -133,9 +137,17 @@ export class Governor {
       renderer.resetQualityTiming();
     }
     // (the camera held for 0.4 s: the full scale, the image refined there; moving again: the motion's)
-    const held = lastStats?.phase === "converging" || lastStats?.phase === "converged";
+    // (the photo mode's view, kept to the raster's own frames: still, at the full scale too — its PNG is that image)
+    const held = lastStats?.phase === "converging" || lastStats?.phase === "converged" || renderer.photoStill;
     this.heldFor = held ? this.heldFor + dt : 0;
     this.movingFor = held ? 0 : this.movingFor + dt;
+    const photoFull = renderer.photoStill ? this.photoFull || this.heldFor > 0.4 : this.photoFull && this.movingFor <= 0.15;
+    if (photoFull !== this.photoFull) {
+      this.photoFull = photoFull;
+      this.gpuEma = 0;
+      this.scaleHeld = 0;
+      this.d.resize();
+    }
     const dynOn = dynamicResolutionOn(settings) && !renderer.offlineActive && this.forcedScale === null;
     const terrainInspecting = renderer.terrainRasterInspecting;
     if (this.forcedScale !== null && this.renderScale !== this.forcedScale) {

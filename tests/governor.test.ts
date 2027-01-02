@@ -11,7 +11,14 @@ const make = (o: { raster?: boolean; dyn?: boolean } = {}) => {
   s.dynamicResolution = !!o.dyn;
   s.earthRasterScale = 0.75;
   let resizes = 0;
-  const renderer = { rasterPrimaryNow: !!o.raster, rasterHold: false, completedFrames: 0, lastFrameDense: false, lastGpuMs: 0 };
+  const renderer = {
+    rasterPrimaryNow: !!o.raster,
+    rasterHold: false,
+    photoStill: false,
+    completedFrames: 0,
+    lastFrameDense: false,
+    lastGpuMs: 0,
+  };
   const g = new Governor({
     renderer: renderer as never,
     settings: s,
@@ -44,6 +51,37 @@ test("the raster's own scale without dynamic resolution: the full one held, its 
   // (a forced scale takes over the raster's)
   g.forcedScale = 0.5;
   expect(g.rasterScale()).toBeNull();
+});
+
+test("the photo mode's view kept to the raster's drawing: the full scale once still, the motion's as it moves", () => {
+  for (const dyn of [false, true]) {
+    const { g, renderer, resizes } = make({ raster: true, dyn });
+    Object.assign(renderer, {
+      ...{ rasterHold: true, frameBudget: () => 16, calibrationReady: true, rasterLiteActive: true, resetQualityTiming() {} },
+      ...{ tier: { level: 3, capMpx: 9 }, effectiveQuality: () => ({ capped: false }) },
+    });
+    const run = (photoStill: boolean, n: number) => {
+      renderer.photoStill = photoStill;
+      for (let k = 0; k < n; k++) {
+        g.tick(1 / 30, "realtime");
+        g.scaleForResize();
+      }
+      return g.renderScale;
+    };
+    const is = (scale: number, full: boolean) => expect([dyn, g.renderScale, g.photoFull]).toEqual([dyn, scale, full]);
+    run(false, 60);
+    is(0.75, false);
+    run(true, 30);
+    is(1, true);
+    // (one frame as if it had moved: no going back and forth)
+    const made = resizes();
+    run(false, 1);
+    run(true, 30);
+    is(1, true);
+    expect(resizes()).toBe(made);
+    run(false, 30);
+    is(0.75, false);
+  }
 });
 
 test("the GPU's time averaged once per finished frame, not a dense one", () => {

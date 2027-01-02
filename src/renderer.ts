@@ -8939,7 +8939,7 @@ export class Renderer {
   lightKernels = false;
   /** (the lightening lightStillTrace — PLAN-REGLAGES-MACHINES M2, 9 Dec 2026 —: near the Earth a still view held on the realtime frames
    *  as the raster holds it, the quality kernel never compiled — on the iPad, frozen at the start, it was a second kernel set in
-   *  Safari's GPU process when the flight's compiled, and jetsam killed it; the photo mode clears rasterHold and refines) */
+   *  Safari's GPU process when the flight's compiled, and jetsam killed it; the photo mode clears rasterHold over 50 km and refines) */
   lightStillTrace = false;
   /** how many keys' variants are kept (four in play; a measuring bench that goes back and forth between many tunings keeps
    *  them all: each compiled once) */
@@ -14196,9 +14196,15 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private terrainRasterLevel = 0;
   /** the last camera frame shades the raster patch's pixels one a pixel (earthPipeline "raster", trace.wgsl shade) */
   private rasterPrimaryOn = false;
-  /** a still view keeps the raster's realtime frames (main.ts: the raster pipeline, not the photo mode) — else it refines,
-   *  traced */
+  /** a still view keeps the raster's realtime frames (main.ts: but the photo mode's, where the traced image is the better one —
+   *  studio/tiers.ts stillByGame) — else it refines, traced */
   rasterHold = true;
+  /** the photo mode's view (main.ts) */
+  photo = false;
+  /** the last frame: the photo mode's, kept to the raster's drawing, neither the camera nor the time moved — drawn at its full size then
+   *  (game/governor.ts) */
+  photoStill = false;
+  private photoPose = "";
   /** the sky's bodies' discs this frame (main.ts: the Moon's, the Sun's — bodyDisc): their centre in the image [ndc] and their
    *  radius [ndc of the height]; drawn at one ray a pixel over the raster's sky (trace.wgsl main, z ≥ 1) */
   skyDiscs: { x: number; y: number; r: number; moon: boolean }[] = [];
@@ -17317,9 +17323,13 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       t.width * t.height <= this.rasterMaxPixels &&
       !this.terrainRaster?.unavailable;
     // (the raster drawing the near Earth, held — the camera still, the game paused —: realtime frames go on, the image the
-    // flight's, its kernels the same — no other key, nothing to compile —; the tracer refines in the photo mode alone)
+    // flight's, its kernels the same — no other key, nothing to compile —; the tracer refines in the photo mode alone, over 50 km)
     // (wanted and eligible — the near Earth, the raster chosen —: held before its kernels are in too, a pause at the load)
     const rasterHeld = this.rasterHold && (this.rasterEligibleNow || (this.lightStillTrace && this.nearEarthNow));
+    // (by its very pose: near the sea, over a town, something is always touched — the scene « changed » at every frame)
+    const pose = this.photo && rasterHeld ? JSON.stringify(view) : "";
+    this.photoStill = !!pose && pose === this.photoPose;
+    this.photoPose = pose;
     // (the general quality kernel — every feature, the later scenes' fallback — only once the general
     // realtime one is in: two kernels this size compiling side by side are minutes on a slow D3D12 driver,
     // 5 min each on an RX 5700 XT; the still view does not wait for it, below; not while the raster holds the view —

@@ -546,6 +546,7 @@ import { trackOf } from "./studio/route";
 import type { Recording } from "./studio/recording";
 import { recordingStore } from "./studio/recording-store";
 import { Studio } from "./studio/studio";
+import { stillByGame } from "./studio/tiers";
 import { mountStudioBar } from "./studio/studio-bar";
 import { JitterProbe } from "./jitter/probe";
 import { analyze as analyzeJitter, type AnalyzeOptions } from "./jitter/analyze";
@@ -8033,10 +8034,15 @@ async function main() {
     // peak — before the game's 0.9; its memory is what jetsam judges — PLAN-REGLAGES-MACHINES M2)
     // (D4: the pixel ratio the machine's profile gives in this environment, where the player left Game's — quality-policy profiled)
     const pixelRatio = profiled(settings, renderer.profile).pixelRatio;
+    const light = lightOn(settings.lightPixelCap, renderer.tier);
+    const capped = (mpx: number) => cappedRatio(pixelRatio, canvas.clientWidth, canvas.clientHeight, mpx);
+    // (the photo mode's view near the ground, still: the ratio asked, within what the raster draws — game/governor.ts photoFull)
     const ratio =
-      dynamicResolutionOn(settings) || lightOn(settings.lightPixelCap, renderer.tier)
-        ? cappedRatio(pixelRatio, canvas.clientWidth, canvas.clientHeight, renderer.tier.capMpx)
-        : pixelRatio;
+      governor.photoFull && !light
+        ? capped((0.99 * renderer.rasterMaxPixels) / 1e6)
+        : dynamicResolutionOn(settings) || light
+          ? capped(renderer.tier.capMpx)
+          : pixelRatio;
     // (the canvas at the display's size; the image rendered at its scale of it — upscaled by the display
     // pass, not by the browser: R10. A film's: its own size × its ratio)
     const w = studioFrame ? Math.round(studioFrame.width * studioFrame.ratio) : Math.round(canvas.clientWidth * ratio);
@@ -14352,9 +14358,11 @@ async function main() {
       }
     });
     replayEv = 0;
-    // (a still view refines, traced, in the photo mode alone: paused or held, the raster draws on — for the Studio too, whose image or
+    // (a still view refines, traced, in the photo mode alone, and where that image is the better one — Sam, 2 Jan 2027: near the ground
+    // the game's own drawing stays, as for Render › image —: paused or held, the raster draws on — for the Studio too, whose image or
     // film started from the photo mode waits for its data on a still view)
-    renderer.rasterHold = !photoMode?.isOpen || studio.active;
+    renderer.photo = !!photoMode?.isOpen && !studio.active;
+    renderer.rasterHold = !renderer.photo || stillByGame(renderer.stillView);
     renderer.skyDiscs = skyDiscsNow();
     renderer.looked = lookedBodiesNow();
     // (the telescope locked on its target — stabilised, controller/piloting.ts aimShipViews —: its disc still in the view)
