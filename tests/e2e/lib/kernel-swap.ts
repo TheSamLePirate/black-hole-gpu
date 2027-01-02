@@ -17,15 +17,16 @@ export function withoutShoreBehind(code: string): string {
   return code.slice(0, from) + code.slice(i + 1);
 }
 
-/** The witness's kernel: the rule's walk done by every pixel of the ground, all its steps, its answer kept for nothing (never under zero) — a cost
- *  to be seen on any view. A kernel without the walk (the near sea's own) is given back as it is. Page code too: no import. */
+/** The witness's kernel: the rule's walk done four times by every pixel of the ground, all its steps, its answer kept for nothing (never under
+ *  zero) — a cost to be seen on any view (once, it was lost in a shared Mac's noise). A kernel without the walk (the near sea's own) is given back as it is. Page code too: no import. */
 export function withShoreBehindEverywhere(code: string): string {
   const main = code.indexOf("fn shadeLite("),
     at = main < 0 ? -1 : code.slice(main).search(/if\s*\(\s*wat\.x\s*>\s*0\.0\s*&&\s*wat\.y\s*<=\s*0\.0\s*&&\s*hG\s*-/);
   if (at < 0) throw new Error("kernel-swap: the rule is not in this kernel");
   const call = code.slice(main + at).match(/shoreBehind\((\w+),\s*(\w+),\s*hG,\s*(\w+),\s*([^;]+)\);/);
   if (!call) return code;
-  return `${code.slice(0, main + at)}if (shoreBehind(${call[1]}, ${call[2]}, 1e6, ${call[3]}, ${call[4]}).x < -1.0) { return; }\n${code.slice(main + at)}`;
+  const walk = `shoreBehind(${call[1]}, ${call[2]}, 1e6, ${call[3]} * (1.0 + 0.1 * f32(iWit)), ${call[4]}).x`;
+  return `${code.slice(0, main + at)}var sWit = 0.0; for (var iWit = 0u; iWit < 4u; iWit++) { sWit += ${walk}; } if (sWit < -1.0) { return; }\n${code.slice(main + at)}`;
 }
 
 /** Page code, before all: `__rest(true)`, no image asked of the page any more, the GPU truly idle (a held image is still drawn, over and over:
