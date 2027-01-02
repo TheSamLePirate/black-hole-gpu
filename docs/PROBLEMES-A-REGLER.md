@@ -233,7 +233,7 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 ### Mode photo près du sol : l'ancien calcul reprend l'image (relevé le 2 janvier 2027)
 
 - **Lu, pas comparé en image** : `main.ts` lâche le dessin du jeu quand le mode photo est ouvert (`rasterHold`), pour affiner la vue immobile. Son PNG est alors celui de l'ancien calcul, sans bâtiments ni zoom net.
-- **Piste** : tenir le dessin du jeu sous 50 km, comme au « Rendu ». À décider avec Sam : il change ce que le mode photo affiche.
+- **Piste** : tenir le dessin du jeu sous 50 km, comme au « Rendu ». Accordé par Sam le 2 janvier 2027, même limite et même règle ; lot à part, à faire.
 
 ### Un film commence sans la mer proche, et ses lampes de nuit sont quatre fois trop faibles (relevé le 2 janvier 2027)
 

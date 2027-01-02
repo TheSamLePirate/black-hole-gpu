@@ -64,7 +64,7 @@ kerr-mini et iPad : « non mesuré ». Aucune charge de l'IGN prévue : le Cervi
 **Planches** : près du sol, [écran, ancien et nouveau rendu](progress/cadrages/rendu-image-avant-apres.jpg) (Cervin, Golden Gate, San Francisco, Pacifique) ; vue de haut, avec nuages et terres, de
 [30 à 45 km](progress/cadrages/terre-de-haut-30-45km.jpg), de [50 à 100 km](progress/cadrages/terre-de-haut-50-100km.jpg), à [400 km et la Terre entière](progress/cadrages/terre-de-haut-400km-entiere.jpg).
 
-**La limite proposée : 50 km d'altitude** (`tiers.ts STILL_GAME_TOP_KM`), à confirmer par Sam. « Faut prendre le meilleur » : les deux rendus comparés sur les mêmes vues, de 3 km à la Terre entière.
+**La limite : 50 km d'altitude** (`tiers.ts STILL_GAME_TOP_KM`), décision de Sam du 2 janvier 2027. « Faut prendre le meilleur » : les deux rendus comparés sur les mêmes vues, de 3 km à la Terre entière.
 
 | Altitude | Le meilleur | Pourquoi |
 |---|---|---|
