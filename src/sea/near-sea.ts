@@ -245,6 +245,13 @@ export class NearSeaLayer {
   private making = false;
   private failed = 0;
   private share = 0;
+  /** what it is still at before it is drawn whole here — its coast read, its water made, its fade in —, null: nothing to wait for */
+  get awaited(): string | null {
+    const on = ["reading the coast", "making the water", "its bed read again", "the water running up to now"].includes(this.state);
+    return on || (this.state === "drawn" && this.share > 0 && this.share < this.wanted) ? `near sea: ${this.state}` : null;
+  }
+  /** the share it comes to (update) */
+  private wanted = 1;
   /** since when its first image waits for its bed; null: it is shown */
   private heldAt: number | null = null;
   private lastNow = 0;
@@ -669,6 +676,7 @@ export class NearSeaLayer {
       if (!s.water.arrive({ ...v.camera, position: [x, v.h - s.coast.level, z] }, s.clock)) return false;
     }
     this.sea.shown = true;
+    this.wanted = want;
     this.share = Math.min(want, this.share + dt / 0.6);
     this.state = "drawn";
     this.pace = dt;

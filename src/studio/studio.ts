@@ -26,9 +26,11 @@ export interface StudioDeps {
   clock: FilmClock;
   /** the world's data for the frame: ready, else why (worldReadiness) */
   readiness: () => Promise<{ ready: boolean; why: string[] }>;
+  /** what else a still waits for (StillJob): the sea round the eye being made — the image else the water's before it —; null nothing */
+  awaited?: () => string | null;
   /** the canvas's render size held (the film's × ratio) and the view letterboxed to its shape, the render scale held at `scale` (1, or
    *  under it for a film past the raster's budget — RV5); null: the window's again */
-  frame: (f: { width: number; height: number; ratio: number; scale: number } | null) => void;
+  frame: (f: { width: number; height: number; ratio: number; scale: number; still?: boolean } | null) => void;
   /** the cockpit's HUD canvas (canvas.fl-hud), shown — null when none is drawn */
   hud: () => HTMLCanvasElement | null;
   /** whether the view is the cockpit's (its HUD, its helmet's symbology: kept by default, D2) */
@@ -49,7 +51,21 @@ export interface StudioDeps {
  *  a frame's convergence at most `capS` [s] (default 120: past it, the frame taken live and told) */
 export type StudioConverge = Partial<OfflineOptions> & { spp: number; capS?: number };
 
+/** One image of the scene as it stands (Render › image, where the raster draws the view — it has no offline path): nothing stepped, its
+ *  sub-images the antialiasing, its interface the dialog's own. */
+export interface StillJob {
+  /** how far it is: the sub-images in, of how many, what the next waits for */
+  progress: (p: { done: number; of: number; waiting: string }) => void;
+  /** the image made: shown — the view held, its pixels to be saved — until this resolves; `missing`: the data that had not come in */
+  held: (img: OffscreenCanvas, missing: readonly string[]) => Promise<void>;
+  /** its data waited for as long as they come in: given up after this long with nothing new [s] (default 30) — the cap two minutes */
+  stallS?: number;
+}
+const STILL_STALL_S = 30;
+const STILL_CAP_S = 120;
+
 export interface StudioJob {
+  still?: StillJob;
   /** the film's size [px] (even) */
   width: number;
   height: number;
@@ -256,7 +272,17 @@ const reasonKey = (w: string) => w.replace(/\d+(\.\d+)?/g, "n");
 const FOCUS_HOLD = 0.6;
 
 export class Studio {
-  private run: { stop: boolean; i: number; n: number; started: number; abort: AbortController } | null = null;
+  private run: {
+    stop: boolean;
+    i: number;
+    n: number;
+    started: number;
+    abort: AbortController;
+    still?: StillJob;
+    /** a still's sub-images in, of how many; held between two */
+    sub: [number, number];
+    paused: boolean;
+  } | null = null;
   /** RV8: a film's route prepared before its first frame when it has one (a lever: off, the frames wait for what they need as they
    *  come — the baseline) */
   prepRoute = true;
@@ -278,6 +304,7 @@ export class Studio {
   private tell(waiting = "") {
     const r = this.run;
     this.waitingNow = waiting;
+    if (r?.still) return r.still.progress({ done: r.sub[0], of: r.sub[1], waiting });
     if (!r || !this.watch) return;
     const s = (performance.now() - r.started) / 1000;
     this.watch({ done: r.i, frames: r.n, elapsedS: s, etaS: r.i > 0 ? (s / r.i) * (r.n - r.i) : Number.NaN, waiting });
@@ -325,6 +352,10 @@ export class Studio {
     this.run.stop = true;
     this.run.abort.abort();
   }
+  /** A still held between two of its sub-images, or gone on with. */
+  pause(on: boolean) {
+    if (this.run) this.run.paused = on;
+  }
 
   /** The frame just stepped drawn, then held until its data and compiles are in (capped): what it waited for. */
   /** `data`: the world's data waited for too (readiness), else the compiles alone; `sub`: a frame's later sub-image (RV6) — its waits
@@ -340,8 +371,13 @@ export class Studio {
     let was: string[] = [];
     let looked = performance.now();
     let redrawn = false;
+    const still = this.run?.still;
+    let last = "";
+    let moved = t0;
     for (;;) {
       const ready = data ? await this.d.readiness() : { ready: true, why: [] as string[] };
+      const more = data && still ? this.d.awaited?.() : null;
+      if (more) Object.assign(ready, { ready: false, why: [...ready.why, more] });
       const done = r.frameCompleteness();
       const now = performance.now();
       for (const k of was) f.waitBy[k] = (f.waitBy[k] ?? 0) + (now - looked);
@@ -359,7 +395,13 @@ export class Studio {
       }
       was = [...ready.why.map(reasonKey), ...done.compiling.map((c) => `compile ${reasonKey(c)}`)];
       for (const w of was) why.add(w);
-      if (performance.now() - t0 > capMs) {
+      const whyNow = [...ready.why, ...done.compiling].join();
+      if (whyNow !== last) {
+        last = whyNow;
+        moved = performance.now();
+      }
+      const stalled = !!still && performance.now() - moved > (still.stallS ?? STILL_STALL_S) * 1000;
+      if (stalled || performance.now() - t0 > capMs) {
         f.incomplete = [...new Set([...f.incomplete, ...ready.why, ...done.compiling.map((c) => `compile ${c}`)])];
         f.standIns = done.standIns;
         break;
@@ -488,8 +530,12 @@ export class Studio {
     let fit = fitRatio(width, height, asked, this.d.renderer.maxRender.dimension, budget);
     let ratio = fit.ratio;
     const hud = o.hud ?? "cockpit";
-    const capMs = (o.waitCapS ?? 30) * 1000;
-    const run = { stop: false, i: 0, n, started: performance.now(), abort: new AbortController() };
+    const capMs = (o.waitCapS ?? (o.still ? STILL_CAP_S : 30)) * 1000;
+    const subframes = Math.max(1, Math.min(16, Math.round(o.subframes ?? 1)));
+    const run: NonNullable<Studio["run"]> = {
+      ...{ stop: false, i: 0, n, started: performance.now(), abort: new AbortController() },
+      ...{ still: o.still, sub: [0, subframes] as [number, number], paused: false },
+    };
     this.run = run;
     const res: StudioResult = {
       frames: 0,
@@ -516,7 +562,7 @@ export class Studio {
         wait: o.wait ?? "all",
         spp: o.converge?.spp ?? 0,
         shutter: o.shutter ?? 0.5,
-        subframes: Math.max(1, Math.min(16, Math.round(o.subframes ?? 1))),
+        subframes,
         rasterBudget: budget,
         canvasPixels: Math.round(width * ratio) * Math.round(height * ratio),
         memoryFallback: null,
@@ -579,8 +625,9 @@ export class Studio {
         r.csmEvery = rhythm.csm;
         r.clvEvery = rhythm.clv;
       };
+      if (o.still) r.stillClock = "page";
       const oomBefore = r.gpuOutOfMemory;
-      this.d.frame({ width, height, ratio, scale: fit.scale });
+      this.d.frame({ width, height, ratio, scale: fit.scale, still: !!o.still });
       // (RV8: the near scene centred along the film's route — the first stretch's asked now, made while the route's cells are)
       const places = this.focusRoute ? (o.source?.places ?? []) : [];
       const foci = places.length ? sceneFoci(places, FOCUS_HOLD * r.earthScenery.nextRadius()) : [];
@@ -624,7 +671,7 @@ export class Studio {
           rasterBudget: TERRAIN_RASTER_MAX_PIXELS,
           canvasPixels: Math.round(width * ratio) * Math.round(height * ratio),
         });
-        this.d.frame({ width, height, ratio, scale: fit.scale });
+        this.d.frame({ width, height, ratio, scale: fit.scale, still: !!o.still });
         this.tell(`memory: ratio ${ratio.toFixed(2)}`);
         await this.drawn(this.d.clock.converge(1), 5000);
       }
@@ -635,6 +682,8 @@ export class Studio {
         await this.settle(this.d.clock.converge(1), 120_000, pf, false);
         res.preroll = { ms: Math.round(performance.now() - p0), waits: pf.waits, incomplete: pf.incomplete };
       }
+      // (an image: the night's lamps as large on it as the game at that size draws them)
+      if (o.still) r.lightScale = Math.max(1, ratio * fit.scale);
       for (let i = 0; i < n && !run.stop; i++) {
         run.i = i;
         this.tell();
@@ -650,15 +699,21 @@ export class Studio {
         for (let s = 0; s < k && !run.stop; s++) {
           // (its instant: the frame's, less the steps after it — a recording's state set there, never before its start)
           const t = Math.max(0, i / fps - steps.slice(s + 1).reduce((a, b) => a + b, 0));
+          while (run.paused && !run.stop) await sleep(50);
+          if (run.stop) break;
           const before =
-            s > 0 && steps[s]! <= 0
+            o.still || (s > 0 && steps[s]! <= 0)
               ? this.d.clock.converge(1)
               : this.d.clock.frame({ dt: steps[s], sub: s > 0, ...(src ? { apply: () => src.apply(t) } : {}) }).before;
-          await this.settle(before, capMs, f, res.quality.wait === "all", s > 0);
+          // (a still: the world's data waited for once — what has not come in that time, a tile the source refuses, will not at the next)
+          await this.settle(before, capMs, f, res.quality.wait === "all" && !(o.still && s > 0), s > 0);
+          if (o.still && s === 0) r.holdStill();
           if (k > 1) {
             const added = await r.studioAccumulate(this.d.settings(), { width, height }, s === 0);
             this.shown = [added.width, added.height];
           }
+          run.sub = [s + 1, k];
+          if (o.still) this.tell();
         }
         if (run.stop) break;
         f.sub = k;
@@ -672,6 +727,7 @@ export class Studio {
           res.render = [r.size.width, r.size.height];
           res.shown = this.shown;
         }
+        if (o.still) await o.still.held(img, f.incomplete);
         if (writer) await writer.addImage(img);
         if (o.pngDir) {
           await writePng(o.pngDir, i, img);
@@ -703,6 +759,8 @@ export class Studio {
       writer?.close();
       r.studioAccumulateEnd();
       r.rasterMaxPixels = TERRAIN_RASTER_MAX_PIXELS;
+      r.lightScale = 1;
+      r.stillClock = null;
       restoreRhythm?.();
       r.exportWords = words;
       this.release();

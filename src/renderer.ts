@@ -6771,8 +6771,16 @@ export class Renderer {
    *  wall's clock outside a frame — a planet probe's submission before the first) */
   private frameMs(): number {
     // (a film: the film's clock — each frame one step of it —, not the wall's: the lights' flashes, the animations, the shutter)
-    if (this.film) return frameNow();
+    if (this.film && this.stillClock === null) return frameNow();
+    if (typeof this.stillClock === "number") return this.stillClock;
     return this.frameDesc?.realMs ?? performance.now();
+  }
+  /** an image the Studio makes (studio.ts StillJob), the film's clock stopped under it: "page" — the page's own, while its data come in:
+   *  the loads and the fades that follow the time go on (the sea round the eye, read, made, faded in) —, then a number, that clock held
+   *  from its first image on: nothing moves between them; null: no such image */
+  stillClock: "page" | number | null = null;
+  holdStill() {
+    this.stillClock = this.frameMs();
   }
   /** (L1) the coastal swell field baked and read (an A/B: off, the surf's old bands by the depth alone) */
   shoreSwellOn = true;
@@ -15347,6 +15355,13 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   set treeMinPx(px: number) {
     if (this.sceneryRaster) this.sceneryRaster.minPx = px;
   }
+  /** the drawn pixels of one pixel of the image made, for the night's lamps (system/scenery-raster.ts lightScale); 1 the game's */
+  get lightScale() {
+    return this.sceneryRaster?.lightScale ?? 1;
+  }
+  set lightScale(k: number) {
+    if (this.sceneryRaster) this.sceneryRaster.lightScale = k;
+  }
   private tsmTex: GPUTexture | null = null;
   /** the map's frame as drawn (its content's), the next one asked, the scenery's revision it was drawn from */
   private tsmFrame = new Float32Array(16);
@@ -17761,8 +17776,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
 
   // ------------------------------------------------------------------------------------ offline
   get offlineActive() {
-    return !!this.offline;
+    return !!this.offline || !!this.still;
   }
+  /** an image the Studio makes of the raster's view (studio.ts StillJob), its state as an offline render's: the page held alike; null: none */
+  still: OfflineStatus | null = null;
   /** the offline render's scene (its settings, time, image size), or null */
   get offlineScene(): { settings: Settings; time: number; width: number; height: number } | null {
     const o = this.offline;
@@ -17770,7 +17787,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   }
 
   get offlineState(): OfflineStatus | null {
-    return this.offline ? this.offlineStatus(this.offline) : null;
+    return this.offline ? this.offlineStatus(this.offline) : this.still;
   }
 
   /** Starts a render of the current scene, frozen in time, at an arbitrary resolution. */
@@ -18128,6 +18145,12 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.device.queue.submit([enc.finish()]);
     const data = await this.readTexture(out, acc.width, acc.height, 4);
     return { data, width: acc.width, height: acc.height, n: acc.n };
+  }
+  /** The same in 16 bits a channel, undithered, as a PNG. */
+  async studioAccumulatedPNG16(): Promise<Blob> {
+    const acc = this.studioAcc;
+    if (!acc || acc.n === 0) throw new Error("studio accumulate: no sub-image added");
+    return encodePNG16(await acc.read(), acc.width, acc.height);
   }
   /** The sub-images' sum freed (a film's end). */
   studioAccumulateEnd() {

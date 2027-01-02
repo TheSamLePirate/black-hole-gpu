@@ -19,6 +19,7 @@ import {
   TIERS,
   type TracedIntegrator,
   tierOf,
+  stillImages,
 } from "./studio/tiers";
 import { onEscape } from "./ui/keys";
 import { t, tf } from "./i18n";
@@ -143,6 +144,8 @@ interface DialogDeps {
   /** the player's Studio (PLAN-RENDU-VIDEO-AAA RV2): a shot that goes on from now is filmed by it — the live image, each frame complete,
    *  everything on screen but the interface; a take keeps the traced path until its state tape (RV7) */
   studio?: () => Studio;
+  /** an image made by the Studio (startStill): its state at each step */
+  onStill?: (st: OfflineStatus) => void;
   /** the game's recordings (● in the game — RV7): their list, and one as the Studio's source from `from` to `to` [s] (why not: a string) */
   recordings?: {
     list(): Promise<RecordingInfo[]>;
@@ -740,10 +743,86 @@ export function setupRenderDialog(d: DialogDeps) {
     };
   };
 
+  /** the image the Studio is making, or shows made: how to close it, its pixels once there, its end */
+  let still: {
+    close: () => void;
+    img: OffscreenCanvas | null;
+    st: OfflineStatus;
+    ended: Promise<void>;
+    note: string;
+    waiting: string;
+  } | null = null;
+  /**
+   * An image where the raster draws the view — the near Earth, a near body's relief: the offline path traces it ray by ray, without the
+   * zoom's relief nor its photographs, and no traced image near the ground (Sam, 15 Dec 2026) —: the game's own drawing, by the Studio, at
+   * the size asked: the scene as it stands, its data waited for, the mean of several images drawn at twice the size where it fits.
+   */
+  const startStill = (studio: Studio) => {
+    const of = stillImages(Number(sppSel.value));
+    const [w, h] = [size[0] & ~1, size[1] & ~1];
+    const fit = fitRatio(w, h, 2, d.renderer.maxRender.dimension, Math.min(STUDIO_RASTER_MAX_PIXELS, d.renderer.maxRender.pixels));
+    const t0 = performance.now();
+    const st: OfflineStatus = {
+      ...{ width: w, height: h, progress: 0, spp: 0, targetSpp: of, elapsed: 0, eta: Number.NaN },
+      ...{ paused: false, done: false },
+    };
+    const say = () => {
+      st.elapsed = (performance.now() - t0) / 1000;
+      st.eta = st.done ? 0 : st.spp > 0 ? (st.elapsed / st.spp) * (of - st.spp) : Number.NaN;
+      d.renderer.still = st;
+      d.onStill?.(st);
+      update(st);
+    };
+    let close = () => {};
+    const closed = new Promise<void>((r) => (close = r));
+    const run: NonNullable<typeof still> = {
+      ...{ close, img: null, st, ended: Promise.resolve(), waiting: "" },
+      note: fit.scale < 1 ? tf("drawn at {0} % of that size, then enlarged", Math.round(fit.scale * 100)) : "",
+    };
+    still = run;
+    setActive(true);
+    say();
+    run.ended = studio
+      .render({
+        ...{ width: w, height: h, ratio: 2, fps: 24, frames: 1, shutter: 0, subframes: of },
+        ...{ encode: false, sound: false, hud: "off", wait: "all" },
+        still: {
+          progress: (p) => {
+            st.spp = p.done;
+            st.progress = Math.min(0.99, p.done / p.of);
+            run.waiting = p.waiting;
+            say();
+          },
+          held: async (img, missing) => {
+            run.img = img;
+            if (missing.length) run.note = [run.note, t("made without all its data: they did not come in")].filter(Boolean).join(" · ");
+            st.done = true;
+            st.progress = 1;
+            say();
+            await closed;
+          },
+        },
+      })
+      .then((res) => {
+        d.renderer.still = null;
+        still = null;
+        btnStart.textContent = t("Start render");
+        bar.style.width = "0%";
+        setActive(false);
+        if (res.error) status.textContent = `⚠ ${res.error}`;
+      });
+  };
+
   btnStart.onclick = () => {
     if (video) return void (status.textContent = `⚠ ${t("A video is rendering: stop it first")}`);
     const busy = d.busy?.();
     if (busy) return void (status.textContent = `⚠ ${busy}`);
+    // (started again: the one under way ended first)
+    if (still) {
+      const again = still.ended;
+      btnStop.click();
+      return void again.then(() => btnStart.click());
+    }
     syncSize();
     const integ = INTEGRATORS[intSel.value]!;
     const noise = noiseSel.value === "off" ? 0 : parseFloat(noiseSel.value) / 100;
@@ -759,22 +838,32 @@ export function setupRenderDialog(d: DialogDeps) {
       shutter: Math.max(0, Number(shutterIn.value) || 0),
       budgetMs: BUDGETS[budgetSel.value]!,
     };
-    d.renderer.startOffline(d.settings, d.time(), opts);
+    const studio = d.renderer.rasterInView ? d.studio?.() : undefined;
     autoSave = captureSave !== undefined ? captureSave : autoBox.checked ? "png" : null;
     captureSave = undefined;
     autoSaved = false;
     offPaused = false;
     btnPause.textContent = t("Pause");
     btnStart.textContent = t("Restart");
+    if (studio) return startStill(studio);
+    d.renderer.startOffline(d.settings, d.time(), opts);
     setActive(true);
   };
   btnPause.onclick = () => {
     offPaused = !offPaused;
-    d.renderer.pauseOffline(offPaused);
+    if (still) {
+      still.st.paused = offPaused;
+      d.studio?.().pause(offPaused);
+      update(still.st);
+    } else d.renderer.pauseOffline(offPaused);
     btnPause.textContent = offPaused ? t("Resume") : t("Pause");
   };
   btnStop.onclick = () => {
     autoSave = null;
+    if (still) {
+      d.studio?.().stop();
+      return still.close();
+    }
     d.renderer.cancelOffline();
     btnStart.textContent = t("Start render");
     bar.style.width = "0%";
@@ -1254,12 +1343,15 @@ export function setupRenderDialog(d: DialogDeps) {
       status.textContent = `⚠ ${error instanceof Error ? error.message : String(error)}`;
     }
   };
-  const saveAs = (kind: "png" | "png16" | "exr") =>
-    kind === "png"
-      ? save(() => d.renderer.exportPNG(d.settings), `${stem()}.png`)
+  const saveAs = (kind: "png" | "png16" | "exr") => {
+    // (the Studio's image, its mean's 16 bits; the linear one, the last of its images as drawn — the mean is of what is shown)
+    const img = still?.img;
+    return kind === "png"
+      ? save(() => (img ? img.convertToBlob({ type: "image/png" }) : d.renderer.exportPNG(d.settings)), `${stem()}.png`)
       : kind === "png16"
-        ? save(() => d.renderer.exportPNG16(d.settings), `${stem()}-16bit.png`)
+        ? save(() => (img ? d.renderer.studioAccumulatedPNG16() : d.renderer.exportPNG16(d.settings)), `${stem()}-16bit.png`)
         : save(() => d.renderer.exportEXR(d.settings), `${stem()}-linear.exr`);
+  };
   exports[0]!.onclick = () => saveAs("png");
   exports[1]!.onclick = () => saveAs("png16");
   exports[2]!.onclick = () => saveAs("exr");
@@ -1311,6 +1403,37 @@ export function setupRenderDialog(d: DialogDeps) {
     report();
   }
 
+  function update(st: OfflineStatus) {
+    // (the Studio's image: nothing to save before it is made)
+    for (const b of exports) b.disabled = !!st.error || (!!still && !st.done);
+    // (a capture converged: saved once)
+    if (st.done && autoSave && !autoSaved && !video) {
+      autoSaved = true;
+      saving = saveAs(autoSave);
+      finishCapture();
+    }
+    const was = `${lastDone} ${Math.floor(lastProgress * 100)}`;
+    lastDone = st.done;
+    lastProgress = st.progress;
+    if (was !== `${lastDone} ${Math.floor(lastProgress * 100)}`) report();
+    btnPause.disabled = !!st.error;
+    if (st.error) {
+      status.textContent = `⚠ ${st.error}`;
+      return;
+    }
+    bar.style.width = `${(st.progress * 100).toFixed(2)}%`;
+    bar.classList.toggle("done", st.done);
+    const state = st.done ? `✔ ${t("done")}` : st.paused ? t("paused") : t("rendering");
+    status.textContent =
+      (video?.label ?? "") +
+      `${state} · ${st.width}×${st.height} · ` +
+      (still ? `${tf("{0} / {1} images", st.spp, st.targetSpp)} · ` : `${st.spp.toFixed(1)} / ${st.targetSpp} spp · `) +
+      `${(st.progress * 100).toFixed(1)} % · ${tf("elapsed {0}", fmtDuration(st.elapsed))}` +
+      (st.done ? "" : ` · ${tf("ETA {0}", fmtDuration(st.eta))}`) +
+      (still?.waiting && !st.done ? ` · ${t("waited for")} ${still.waiting}` : "") +
+      (still?.note ? ` · ${still.note}` : "");
+  }
+
   setActive(false);
   syncSize();
   fillShots();
@@ -1354,31 +1477,6 @@ export function setupRenderDialog(d: DialogDeps) {
       }
     },
     size: () => ({ width: size[0], height: size[1] }),
-    update(st: OfflineStatus) {
-      for (const b of exports) b.disabled = !!st.error;
-      // (a capture converged: saved once)
-      if (st.done && autoSave && !autoSaved && !video) {
-        autoSaved = true;
-        saving = saveAs(autoSave);
-        finishCapture();
-      }
-      const was = `${lastDone} ${Math.floor(lastProgress * 100)}`;
-      lastDone = st.done;
-      lastProgress = st.progress;
-      if (was !== `${lastDone} ${Math.floor(lastProgress * 100)}`) report();
-      btnPause.disabled = !!st.error;
-      if (st.error) {
-        status.textContent = `⚠ ${st.error}`;
-        return;
-      }
-      bar.style.width = `${(st.progress * 100).toFixed(2)}%`;
-      bar.classList.toggle("done", st.done);
-      const state = st.done ? `✔ ${t("done")}` : st.paused ? t("paused") : t("rendering");
-      status.textContent =
-        (video?.label ?? "") +
-        `${state} · ${st.width}×${st.height} · ${st.spp.toFixed(1)} / ${st.targetSpp} spp · ` +
-        `${(st.progress * 100).toFixed(1)} % · ${tf("elapsed {0}", fmtDuration(st.elapsed))}` +
-        (st.done ? "" : ` · ${tf("ETA {0}", fmtDuration(st.eta))}`);
-    },
+    update,
   };
 }

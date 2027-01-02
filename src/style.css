@@ -69,6 +69,7 @@ body {
 
 /* (the Studio's film — PLAN-RENDU-VIDEO-AAA RV2 —: the view and the HUD letterboxed to the film's shape, main.ts) */
 body.studio #view,
+body.studio-still #view,
 body.studio canvas.fl-hud {
   inset: auto;
   left: var(--studio-l);
@@ -77,8 +78,12 @@ body.studio canvas.fl-hud {
   height: var(--studio-h);
 }
 /* (while it films, the page shows the film's frames and the Studio's bar only — Sam, 4 Dec 2026) */
-body.studio {
+body.studio,
+body.studio-still {
   background: #000;
+}
+body.studio-still > canvas.fl-hud {
+  visibility: hidden !important;
 }
 /* (#film-stack: a film's multiple exposure laid over the view — __bh.film.stack, PV5) */
 body.studio > *:not(#view):not(canvas.fl-hud):not(#studio-bar):not(#film-stack):not(.tb-handle):not(script):not(style) {

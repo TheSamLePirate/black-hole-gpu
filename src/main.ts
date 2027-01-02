@@ -7919,6 +7919,7 @@ async function main() {
     busy: () => (liveCapture.running ? t("A live capture is running: stop it first") : null),
     // (the Studio films a shot that goes on from now — PLAN-RENDU-VIDEO-AAA RV2; made further down, asked at the video's start)
     studio: () => studio,
+    onStill: (st) => (lastOffline = st),
     // (the recordings made with ● — RV7 —: the last one from memory, the others from the browser's store)
     recordings: {
       list: () => recordingStore.list(),
@@ -12479,6 +12480,7 @@ async function main() {
     game: () => settings,
     clock: filmClock,
     readiness: () => worldReadiness({ renderer, zones: async () => (await pwa.zones?.list()) ?? [] }),
+    awaited: () => renderer.nearSea?.awaited ?? null,
     frame: (f) => {
       // (the predicted paths drawn in the view are interface — D2 —: off while it films, back after)
       if (f && !studioPaths) {
@@ -12501,7 +12503,9 @@ async function main() {
         root.setProperty("--studio-w", `${bw}px`);
         root.setProperty("--studio-h", `${bh}px`);
       }
-      document.body.classList.toggle("studio", !!f);
+      // (one image — Render › image —: the view to its shape, the dialog and the page kept)
+      document.body.classList.toggle("studio", !!f && !f.still);
+      document.body.classList.toggle("studio-still", !!f?.still);
       // (the film's image at the scene's full scale: the governor would lower it, the frames being slow)
       // (RV5: under 1 for a film past the raster's pixel budget — a 4K film —, the temporal upsampling bringing it to the film's size)
       governor.force(f ? f.scale : null);
@@ -14348,8 +14352,9 @@ async function main() {
       }
     });
     replayEv = 0;
-    // (a still view refines, traced, in the photo mode alone: paused or held, the raster draws on)
-    renderer.rasterHold = !photoMode?.isOpen;
+    // (a still view refines, traced, in the photo mode alone: paused or held, the raster draws on — for the Studio too, whose image or
+    // film started from the photo mode waits for its data on a still view)
+    renderer.rasterHold = !photoMode?.isOpen || studio.active;
     renderer.skyDiscs = skyDiscsNow();
     renderer.looked = lookedBodiesNow();
     // (the telescope locked on its target — stabilised, controller/piloting.ts aimShipViews —: its disc still in the view)

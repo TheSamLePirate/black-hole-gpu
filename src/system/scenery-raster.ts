@@ -258,7 +258,7 @@ struct U {
 // (w: tan of the half fields, pf.w 1 when valid) — for the moving meshes' motion, PLAN-J1 J1-2)
 struct S { east: vec4f, north: vec4f, up: vec4f, cam: vec4f, lift: vec4f, misc: vec4f, pcam: vec4f, pr: vec4f, pu: vec4f, pf: vec4f, ident: vec4f };
 // The surface's identity word (PLAN-J1 J1-2, system/surface-id.ts packSurfaceId): an object (its 20 low bits) of the scenery's
-// publication (ident.x, its 12 low bits); 0 nothing
+// publication (ident.x, its 12 low bits); 0 nothing (ident.y: the lights' least size, in the game's pixels — lightScale)
 fn surfaceId(object: f32) -> u32 {
   let o = u32(round(max(object, 0.0)));
   return select(0u, (o & 0xFFFFFu) | ((u32(sc.ident.x) % 0xFFEu) << 20u), o > 0u);
@@ -817,7 +817,7 @@ fn meshLeaf(tri: u32) -> f32 {
     let t = u32(scenery[3].z) * 4u + vi;
     let id = bitcast<u32>(scenery[t / 4u][t % 4u]) & 3u;
     let px = 2.0 * u.up.w * max(v.z, 1.0) / u.image.y;
-    let half = select(0.0, max(0.12, 0.75 * px), vis > 0.01);
+    let half = select(0.0, max(0.12, 0.75 * sc.ident.y * px), vis > 0.01);
     let corner = vec2f(select(-1.0, 1.0, id == 1u || id == 2u), select(-1.0, 1.0, id >= 2u));
     v = v + vec3f(corner * half, 0.0);
   }
@@ -827,7 +827,7 @@ fn meshLeaf(tri: u32) -> f32 {
     let r = u32(scenery[3].z) + u32(scenery[2].w) + 1u + 3u * (tg & 0xffffu);
     let c = vec3f(scenery[r + 2u].xy, scenery[r + 2u].z);
     let px = 2.0 * u.up.w * max(v.z, 1.0) / u.image.y;
-    let k = max(1.0, 1.5 * px / 0.6);
+    let k = max(1.0, 1.5 * sc.ident.y * px / 0.6);
     v = view(c + (wp - c) * k);
   }
   // (Q8 D1: a conductor — 4 —: its pair of vertices opened along the frame's up to a pixel at least — the even one down —, the
@@ -923,7 +923,7 @@ fn meshLeaf(tri: u32) -> f32 {
       // (PLAN-J8 VB7: a traffic signal's head — SIGNAL_BIT —: its leaf 8 + its cycle's phase × 0.9, shadeLite's colour)
       o.leaf = select(7.0, 8.0 + f32(tg & 1023u) / 1023.0 * 0.9, (tg & 0x4000u) != 0u);
       // (a signal's lens 0.2 m, a street lamp's head 0.6 m — each to a pixel and a half at least)
-      let half = max(select(0.3, 0.1, (tg & 0x4000u) != 0u), 0.75 * px);
+      let half = max(select(0.3, 0.1, (tg & 0x4000u) != 0u), 0.75 * sc.ident.y * px);
       let corner = vec2f(select(-1.0, 1.0, id == 1u || id == 2u), select(-1.0, 1.0, id >= 2u));
       v = v + vec3f(corner * half, 0.0);
     } else {
@@ -1397,7 +1397,7 @@ fn farLampCull(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroup
   var o: MV;
   var v = lampAt(lampListR[bi]).xyz;
   let px = 2.0 * u.up.w * max(v.z, 1.0) / u.image.y;
-  let half = max(0.3, 0.75 * px);
+  let half = max(0.3, 0.75 * sc.ident.y * px);
   let q = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
   v = v + vec3f(q[vi] * half, 0.0);
   // (its light kept to the head's own: opened to 1.5 px, its glow a share of a pixel's — the square root of its area's share, seen
@@ -1482,7 +1482,7 @@ fn farCarCull(@builtin(global_invocation_id) gid: vec3u, @builtin(num_workgroups
     v = view(c.w.xyz + c.up * 0.8);
     let ahead = view(c.w.xyz + c.up * 0.8 + c.ahead) - v;
     let px = 2.0 * u.up.w * max(v.z, 1.0) / u.image.y;
-    let half = max(0.4, 0.75 * px);
+    let half = max(0.4, 0.75 * sc.ident.y * px);
     let q = array<vec2f, 6>(vec2f(-1.0, -1.0), vec2f(1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, -1.0), vec2f(1.0, 1.0), vec2f(-1.0, 1.0));
     v = v + vec3f(q[min(vi, 5u)] * half, 0.0);
     // (its light kept to its lamps' own as the far lamps' — the share in the tag's fraction, 0.45 × (1 − share))
@@ -2651,6 +2651,7 @@ export class SceneryRaster {
     }
     // (ident.x: the identity's generation, its 12 low bits — PLAN-J1 J1-2)
     this.sceneryOut[40] = this.generation % 4096;
+    this.sceneryOut[41] = this.lightScale;
     q.writeBuffer(this.sceneryU, 0, this.sceneryOut);
     q.writeBuffer(this.draws, 0, this.reset);
     // (the Sun's view: its trees culled into the shadow lists when it is to be drawn — encodeShadow —; else none)
@@ -2733,6 +2734,9 @@ export class SceneryRaster {
   /** the least projected radius of a tree drawn [px] (renderer.treeMinPx) — 2.5, not 1.2: the far crowns under 5 px across
    *  the orthophoto's green already, ~1.5–2.5 ms of an M1's frame over a city (TERRE-UNREAL U6) */
   minPx = 2.5;
+  /** the drawn pixels of one pixel of the image made: the night's lamps (streets, cars, signals, turbines) keep at least their pixel and
+   *  a half of that image — at twice its size (Render › image), they gave a quarter of the screen's light; 1 the game's */
+  lightScale = 1;
   /** parts left out of the visibility pass, to measure them (1 the trees, 2 the buildings' boxes) — the image then wrong */
   debugSkip = 0;
   /** The culled trees' proxies, in the terrain raster's pass (after the ground: its depth already there). */

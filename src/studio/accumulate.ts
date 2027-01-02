@@ -64,6 +64,20 @@ fn resolve(@builtin(global_invocation_id) g: vec3u) {
 }
 `;
 
+/** a sum's pixels (linear rgb, the images added) as their mean, the sRGB curve given back (the shader's resolve, without its dithering) */
+export function meanSrgb(sum: Float32Array): Float32Array {
+  const out = new Float32Array(sum.length);
+  for (let i = 0; i < sum.length; i += 4) {
+    const n = Math.max(sum[i + 3]!, 1);
+    for (let c = 0; c < 3; c++) {
+      const x = Math.min(Math.max(sum[i + c]! / n, 0), 1);
+      out[i + c] = x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055;
+    }
+    out[i + 3] = 1;
+  }
+  return out;
+}
+
 /** The sum of a film's sub-images (rgba32 a pixel: linear rgb, the images added), at the film's size. */
 export class StudioAccumulator {
   private add: GPUComputePipeline;
@@ -88,7 +102,7 @@ export class StudioAccumulator {
     this.sum = device.createBuffer({
       label: "studio accumulate: sum",
       size: width * height * 16,
-      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC,
     });
     this.out = device.createTexture({
       label: "studio accumulate: image",
@@ -166,6 +180,22 @@ export class StudioAccumulator {
     p.dispatchWorkgroups(Math.ceil(this.width / 8), Math.ceil(this.height / 8));
     p.end();
     return this.out;
+  }
+
+  /** The mean of the images added, read back: sRGB-coded RGBA, 0 … 1, not rounded to 8 bits. */
+  async read(): Promise<Float32Array> {
+    const stage = this.device.createBuffer({
+      label: "studio accumulate: read",
+      size: this.sum.size,
+      usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    const enc = this.device.createCommandEncoder();
+    enc.copyBufferToBuffer(this.sum, 0, stage, 0, this.sum.size);
+    this.device.queue.submit([enc.finish()]);
+    await stage.mapAsync(GPUMapMode.READ);
+    const out = meanSrgb(new Float32Array(stage.getMappedRange()));
+    stage.destroy();
+    return out;
   }
 
   destroy() {

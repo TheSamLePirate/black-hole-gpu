@@ -146,6 +146,9 @@ export function fitRatio(width: number, height: number, ratio: number, maxDim: n
   return { ratio: fit, scale, lowered: fit < ratio - 1e-9 || scale < 1 };
 }
 
+/** One image's sub-images (Render › image, drawn by the raster) for the samples a pixel asked — each is an image of four, at ratio 2. */
+export const stillImages = (spp: number) => Math.min(16, Math.max(4, Math.round(spp / 32)));
+
 /** RV6: the raster's pixel budget while a film renders (renderer.rasterMaxPixels): four times the game's (TERRAIN_RASTER_MAX_PIXELS,
  *  4.19 Mpx) — a 1080p film at ratio 2 (8.3 Mpx) in it, a 4K one at ratio 1.42 —, the device's memory checked at the film's start. */
 export const STUDIO_RASTER_MAX_PIXELS = 16_777_216;
