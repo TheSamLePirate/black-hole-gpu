@@ -367,7 +367,7 @@ Studio :
   pas x/y 1,17 au demi-rythme → 1,01 à pleine cadence, pas vertical +20 % (un indice, pas une mesure de qualité vue). Gargantua
   Maximal : images tracées convergées à 63 s, un seul instant.
 
-**Une image, près du sol (2 janv. 2027)** — aucune passe ni programme nouveaux : Rendu › image, sous 30 km de la Terre ou sur un autre monde dessiné par le raster (`tiers.ts stillByGame`, `renderer.stillView`),
+**Une image, près du sol (2 janv. 2027)** — aucune passe ni programme nouveaux : Rendu › image, sous 50 km de la Terre ou sur un autre monde dessiné par le raster (`tiers.ts stillByGame`, `renderer.stillView`),
 passe par le Studio (`StudioJob.still`) : 4 à 16 sous-images au ratio 2, moyennées par `studio accumulate`, rien n'avance. Ailleurs, `startOffline` comme avant. L'attente : `readiness`, et la mer proche
 (`near-sea.ts awaited`), tant que quelque chose arrive (120 s au plus, 30 s sans rien). `renderer.stillClock` : l'horloge de la page pendant l'attente, figée ensuite. `renderer.lightScale` (`S.ident.y` du décor raster) : les
 lampes prennent la même part de l'image qu'à l'écran (hauteur dessinée / hauteur de l'écran) ; 1 en jeu et en film. La somme se relit (`COPY_SRC`) pour le PNG 16 bits. `exportEXR` ne repasse plus les finitions sur l'image vivante. Mesuré : voir la [fiche](FICHE-ZOOM-PHOTO-FILM-2027-01-02.md) §5.

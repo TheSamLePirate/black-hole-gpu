@@ -225,15 +225,15 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 - **Pas l'exposition** : au Cervin, le film a la luminosité de l'image enregistrée à 1 niveau sur 255 près ; seule la capture d'un écran HDR est plus claire.
 - **Piste** : une seule horloge pour le moteur, qui garde son élan au départ et à la fin d'un film. Plus large que le défaut ci-dessus : elle changerait tous les films.
 
-### ~~Le « Rendu » d'une image près du sol reste flou au zoom~~ : fait par le dessin du jeu sous 30 km (2 janvier 2027, `feat/rendu-image-raster`)
+### ~~Le « Rendu » d'une image près du sol reste flou au zoom~~ : fait par le dessin du jeu sous 50 km (2 janvier 2027, `feat/rendu-image-raster`)
 
 - **Cause** : il passait par l'ancien calcul, rayon par rayon, qui ne lit ni les photos fines ni la grille du zoom, et n'a ni bâtiments ni lumières de nuit.
-- **Corrigé** : [la fiche](FICHE-ZOOM-PHOTO-FILM-2027-01-02.md) §5, [planche](progress/cadrages/rendu-image-avant-apres.jpg). Au-dessus de 30 km, l'ancien calcul reste.
+- **Corrigé** : [la fiche](FICHE-ZOOM-PHOTO-FILM-2027-01-02.md) §5, [planche](progress/cadrages/rendu-image-avant-apres.jpg). Au-dessus de 50 km, l'ancien calcul reste. Les lampes de nuit y gardent 70 à 76 % de la lumière de l'écran.
 
 ### Mode photo près du sol : l'ancien calcul reprend l'image (relevé le 2 janvier 2027)
 
 - **Lu, pas comparé en image** : `main.ts` lâche le dessin du jeu quand le mode photo est ouvert (`rasterHold`), pour affiner la vue immobile. Son PNG est alors celui de l'ancien calcul, sans bâtiments ni zoom net.
-- **Piste** : tenir le dessin du jeu sous 30 km, comme au « Rendu ». À décider avec Sam : il change ce que le mode photo affiche.
+- **Piste** : tenir le dessin du jeu sous 50 km, comme au « Rendu ». À décider avec Sam : il change ce que le mode photo affiche.
 
 ### Un film commence sans la mer proche, et ses lampes de nuit sont quatre fois trop faibles (relevé le 2 janvier 2027)
 
@@ -241,9 +241,10 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 - **Les lampes** (rues, voitures, feux) : au moins 1,5 point *dessiné*. Un film au ratio 2 leur donne le quart de la surface. Le « Rendu » d'une image a `renderer.lightScale` (la même part d'image qu'à l'écran) ; pas les films.
 - **Pas corrigé** : les deux changent les films.
 
-### Entre 30 et 100 km, l'écran est moins bon que l'ancien calcul sur trois points (relevé le 2 janvier 2027)
+### Entre 30 et 100 km : marches sur la mer lointaine, et l'ancien calcul sans le reflet du Soleil (relevé le 2 janvier 2027)
 
-- **Vu** ([planche](progress/cadrages/rendu-image-limite.jpg)) : des marches de couleur sur la mer lointaine, de fines rayures sous un Soleil bas, des nuages lointains plus flous. Causes pas cherchées.
+- **Vu à l'écran** ([planche](progress/cadrages/terre-de-haut-50-100km.jpg)) : des marches de couleur sur la mer lointaine, nettes à 95 km, à peine visibles à 50 ; des nuages lointains plus flous que ceux de l'ancien calcul. Causes pas cherchées.
+- **Ancien calcul** : un Soleil bas n'y fait aucun reflet sur la mer, à 40, 50 et 95 km. Pas regardé plus haut.
 - **Fausses flaques** : les marais au nord de la baie de San Francisco, sous le niveau de la mer, se couvrent de plaques d'eau grises.
 
 ### Plaques claires sur la mer, au large des côtes françaises : la photo de l'IGN y est vide (relevé le 2 janvier 2027)

@@ -1723,7 +1723,7 @@ The other members tests read:
 | `device` | GPUDevice | the WebGPU device (private in the source; read at run time: `device.features.has(…)`, `device.limits`) |
 | `frameTelemetry` | getter | the same figures as `gpu.frames()` |
 | `offlineActive` | boolean | an offline render is running — or an image the Studio makes of it near the ground (Render › image, 2 Jan 2027: `offlineScene` is then null) |
-| `stillView` | `{ raster, earth, altKm }` (read-only) | what Render › image chooses its drawing by (`studio/tiers.ts` `stillByGame`): the game's under 30 km of the Earth, else the offline tracer |
+| `stillView` | `{ raster, earth, altKm }` (read-only) | what Render › image chooses its drawing by (`studio/tiers.ts` `stillByGame`): the game's under 50 km of the Earth, else the offline tracer |
 | `lightScale` | number | how many times larger than the game's the night's lamps are drawn at the least; 1 but while the Studio makes an image |
 | `offlineState` | `{ width, height, progress, spp, targetSpp, elapsed, eta, paused, done, error? }` \| null | the running offline render's progress |
 | `startOffline(s, time, opts)` / `cancelOffline()` | methods | start or cancel an offline render (used by `render` and `video`) |

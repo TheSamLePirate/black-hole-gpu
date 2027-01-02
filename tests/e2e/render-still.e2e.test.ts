@@ -11,7 +11,7 @@ import { readPng } from "./lib/png";
 //    The same from the photo mode, where a still view is otherwise refined by the tracer;
 // 2. a pause holds the images in, Resume goes on, Restart makes it again, a stop before the end leaves nothing;
 // 3. 4K: the file at 3840 × 2160, the dialog says at what size it was drawn;
-// 4. the same view at 29 and at 31 km, and over the raster's ceiling: the Studio, then the offline tracer (tiers.ts STILL_GAME_TOP_KM).
+// 4. the same view at 49 and at 51 km, and over the raster's ceiling: the Studio, then the offline tracer (tiers.ts STILL_GAME_TOP_KM).
 // Shots in remote-results/render-still/.
 
 const OUT = process.env.RENDER_STILL_OUT ?? "remote-results/render-still";
@@ -203,11 +203,11 @@ test.skipIf(!E2E)(
 );
 
 test.skipIf(!E2E)(
-  "the limit, 30 km: the Studio under it, the offline tracer above it",
+  "the limit, 50 km: the Studio under it, the offline tracer above it",
   async () => {
     for (const [km, studio] of [
-      [29, true],
-      [31, false],
+      [49, true],
+      [51, false],
       [103, false],
     ] as const) {
       await view(46, 7.6, km * 1000, 200, -35, 45);
