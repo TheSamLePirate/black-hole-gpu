@@ -406,7 +406,7 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
-### 2027-01-02 03:45 UTC — Un film qui commence au zoom garde son relief (§8, §19 ; `fix/film-zoom-horloge`)
+### 2027-01-02 02:55 UTC — Un film qui commence au zoom garde son relief (§8, §19 ; `fix/film-zoom-horloge`)
 
 - Contribution à la destination : un fondu ne dépend plus d'une horloge qui peut reculer ; un film montre le même sol que le jeu.
 - Réalisé : `terrain-zoom.ts` (fondu borné, première image d'un film posée), `frameclock.ts fadedIn` (ombres d'horizon de la Lune et des planètes), `renderer.ts`. Essai `async-resource` rendu exact : il échouait pour un réveil 0,1 ms trop tôt.
