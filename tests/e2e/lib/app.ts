@@ -2,7 +2,7 @@
 // key and mouse events by the DevTools protocol — and every click proven to land on its element
 // (an invisible overlay once swallowed the pointer while scripted .click() calls kept passing).
 import { type Cdp, launch } from "./cdp";
-import { earthCache, overtureGoneLine, wantsNetwork } from "./earth-cache";
+import { deniedLine, earthCache, overtureGoneLine, tooManyAsked, wantsNetwork } from "./earth-cache";
 import { HITCH_PROBE } from "./hitch-probe";
 import { PageFilm } from "./page-film";
 import { recorder } from "./telemetry";
@@ -448,6 +448,9 @@ export class App {
       );
     const gone = overtureGoneLine(c.overtureGone);
     if (gone) console.log(`  ⚠ ${gone}`);
+    const many = tooManyAsked(c.denied);
+    if (many) throw new Error(many);
+    if (Object.keys(c.denied).length) console.log(`  ⚠ refus des fournisseurs : ${deniedLine(c.denied)}`);
     if (this.earth.mode === "offline" && c.missing.length)
       throw new Error(`E2E_EARTH_DATA=offline: ${c.missing.length} tiles not on the disk — first ${c.missing.slice(0, 3).join(" · ")}`);
   }

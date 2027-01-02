@@ -3,6 +3,9 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  deniedLine,
+  denies,
+  earthCache,
   fetchKeep,
   hostKind,
   hostStats,
@@ -11,6 +14,7 @@ import {
   overtureGone,
   overtureGoneLine,
   readKept,
+  tooManyAsked,
   ttlOf,
   wantsNetwork,
 } from "./e2e/lib/earth-cache";
@@ -55,6 +59,59 @@ test("a retired Overture release is said: no building there — the relief's 404
   expect(overtureGoneLine({})).toBe("");
   expect(overtureGoneLine({ "2026-10-21.0": 12 })).toContain("AUCUN BÂTIMENT");
   expect(overtureGoneLine({ "2026-10-21.0": 12 })).toContain("12 morceaux");
+});
+
+// (a 429 put in the provider's mouth, through the real cache: a page and Chrome's protocol played by a stand-in)
+const play = async (status: number) => {
+  const real = globalThis.fetch,
+    sent: string[] = [],
+    replies: { method: string; responseCode?: number }[] = [];
+  let pause: (p: Record<string, unknown>) => void = () => {};
+  const cdp = {
+    on: (name: string, f: (p: Record<string, unknown>) => void) => {
+      if (name === "Fetch.requestPaused") pause = f;
+      return () => {};
+    },
+    send: async (method: string, q: { responseCode?: number }) => {
+      if (method.startsWith("Fetch.") && method !== "Fetch.enable") replies.push({ method, responseCode: q.responseCode });
+      return {};
+    },
+    sendTo: async () => ({}),
+  };
+  globalThis.fetch = (async (u: string) => {
+    sent.push(u);
+    return new Response(status === 200 ? "tile" : "no", { status });
+  }) as unknown as typeof fetch;
+  try {
+    const c = await earthCache(cdp as never, { tiles: true, mode: "on", dir: join(dir, `play-${status}`) });
+    for (let i = 0; i < 3; i++) {
+      const url = `https://data.geopf.fr/tms/1.0.0/BDTOPO/15/${status}/${i}.pbf`;
+      pause({ requestId: `${i}`, request: { url, method: "GET", headers: {} } });
+      for (let k = 0; k < 200 && replies.length <= i; k++) await Bun.sleep(2);
+    }
+    return { sent: sent.length, codes: replies.map((r) => r.responseCode), counts: c.counts };
+  } finally {
+    globalThis.fetch = real;
+  }
+};
+test("a provider's 429 fails the run, and nothing more is asked of it; 200s, a 404 and a 503 do not", async () => {
+  const many = await play(429);
+  expect(many.sent).toBe(1);
+  expect(many.codes).toEqual([429, 429, 429]);
+  expect(many.counts.misses).toBe(0);
+  expect(tooManyAsked(many.counts.denied)).toContain("data.geopf.fr 429 × 1");
+  const fine = await play(200);
+  expect(fine.sent).toBe(3);
+  expect(fine.counts.misses).toBe(3);
+  expect(fine.counts.denied).toEqual({});
+  const none = await play(404);
+  expect(none.counts.denied).toEqual({});
+  const busy = await play(503);
+  expect(busy.sent).toBe(3);
+  expect(tooManyAsked(busy.counts.denied)).toBeNull();
+  expect(deniedLine(busy.counts.denied)).toBe("data.geopf.fr 503 × 3");
+  // (a retired Overture release has its own line)
+  expect(denies("https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-10-21.0/buildings.pmtiles", 403)).toBe(false);
 });
 
 test("the key: per host, a byte range its own answer", () => {

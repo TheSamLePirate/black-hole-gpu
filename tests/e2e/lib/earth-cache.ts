@@ -201,6 +201,8 @@ export interface EarthCounts {
   peers: PeerStats | null;
   /** the requests answered 404 by `refuse` (a lever: a host « with nothing published there ») */
   refused: number;
+  /** the providers' refusals, by host then status (denies); after a host's first 429, its other requests are answered 429 here, not sent */
+  denied: Record<string, Record<number, number>>;
   /** the pieces of Overture's buildings answered « gone »: how many, by release (overtureGone) — no far building at those places */
   overtureGone: Record<string, number>;
 }
@@ -216,6 +218,29 @@ export function overtureGoneLine(gone: Record<string, number>): string {
   if (!all.length) return "";
   const n = all.reduce((a, [, k]) => a + k, 0);
   return `AUCUN BÂTIMENT à certains endroits : liste Overture périmée sur le disque (version ${all.map(([r]) => r).join(", ")} retirée du serveur ; ${n} morceau${n > 1 ? "x" : ""} sans réponse)`;
+}
+
+/** a provider's refusal, not an answer about the place: 429 (too many asked), 403, 503 — a retired Overture release has its own line. Given to the
+ *  page as it came, it was counted with the tiles received: a run meant to stop at the first one went on (Étretat, 1 Jan 2027) */
+export const denies = (url: string, status: number): boolean =>
+  (status === 429 || status === 403 || status === 503) && overtureGone(url, status) === null;
+/** what a run says of them, by host; "": none */
+export function deniedLine(denied: Record<string, Record<number, number>>): string {
+  return Object.entries(denied)
+    .map(
+      ([host, by]) =>
+        `${host} ${Object.entries(by)
+          .map(([s, n]) => `${s} × ${n}`)
+          .join(", ")}`,
+    )
+    .join(" · ");
+}
+/** a run refused for asking too much (429) fails: what it saw has tiles missing, and the next one would ask again. null: none */
+export function tooManyAsked(denied: Record<string, Record<number, number>>): string | null {
+  const hosts = Object.keys(denied).filter((h) => denied[h]![429]);
+  return hosts.length
+    ? `REFUS 429 (trop de demandes) : ${deniedLine(denied)} — plus rien n'a été demandé à ${hosts.join(", ")} après le premier ; laisser passer un moment avant de recommencer`
+    : null;
 }
 
 /** the hosts' patterns paused (Fetch.enable); without tiles (`App.boot({ tiles: false })`), the relief's and GIBS's left to the block */
@@ -272,6 +297,7 @@ export async function earthCache(
     peerBytes: 0,
     peers: peers?.any ? peers.stats : null,
     refused: 0,
+    denied: {},
     overtureGone: {},
   };
   // (off with URLs to refuse: those alone paused, every other request left to Chrome's network — U0's lever)
@@ -329,6 +355,12 @@ export async function earthCache(
   });
   /** a request paused — the page's, a worker's (on the page's session or its own), the Service Worker's (its own target) —: let go,
    *  served from the disk, or fetched once and kept; `reply` answers on the session it was paused on */
+  const tooMany = (requestId: string, responseCode = 429) => ({
+    requestId,
+    responseCode,
+    responseHeaders: [{ name: "access-control-allow-origin", value: "*" }],
+    body: "",
+  });
   const paused = (raw: Record<string, unknown>, src: string, reply: (method: string, params: object) => Promise<unknown>) => {
     const p = raw as { requestId: string; networkId?: string; request: { url: string; method: string; headers: Record<string, string> } };
     counts.bySource[src] = (counts.bySource[src] ?? 0) + 1;
@@ -371,8 +403,17 @@ export async function earthCache(
             wmsNext = at + 125;
             if (at > Date.now()) await new Promise((done) => setTimeout(done, at - Date.now()));
           }
+          const host = new URL(url).hostname;
+          if (counts.denied[host]?.[429]) return void reply("Fetch.fulfillRequest", tooMany(p.requestId));
           const t0 = Date.now();
           const fetched = await fetchKeep(dir, url, range);
+          if (denies(url, fetched.meta.status)) {
+            counts.denied[host] ??= {};
+            const by = counts.denied[host];
+            if (!by[fetched.meta.status]) console.error(`  ⚠ ${host} refuse : ${fetched.meta.status} — ${url.slice(0, 160)}`);
+            by[fetched.meta.status] = (by[fetched.meta.status] ?? 0) + 1;
+            return void reply("Fetch.fulfillRequest", tooMany(p.requestId, fetched.meta.status));
+          }
           got = fetched;
           // (kept: given at once to the lab's other Macs — a tile downloaded once for the house)
           if (fetched.gz && peers?.any) peers.push(peerKey(url, range), fetched.meta, fetched.gz);

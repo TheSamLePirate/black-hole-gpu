@@ -9681,6 +9681,10 @@ var<private> SHADOW_REL_ON: bool = false;
 // (the ground's normal at SHADOW_REL, the body's axes — the bodies' (nearShadow): the shadow map's reach by its slope to the
 // Sun, terrain-raster-hint.ts sunShadowFar —; zero: none, the Earth's)
 var<private> SUN_N: vec3f = vec3f(0.0);
+// (the raster's ground's smooth normal at the pixel, for its own shadow's reach — liteSun —; 0: none)
+var<private> SUN_GROUND: vec3f = vec3f(0.0);
+// (the least sine of the Sun's height over SUN_N its reach is made for)
+var<private> SUN_LEAST: f32 = 0.05;
 // (the water's kernels over the raster: their reflections read the raster's own image)
 var<private> RASTER_SHADE: bool = false;
 // the raster patch's distance [m] along this sample's ray, 0 where it does not cover it (main sets it)
@@ -17700,10 +17704,19 @@ fn liteSun(q: vec3f, gq: vec3f, hG: f32, Ls: vec3f, Lp: vec3f, Esun: vec3f, fx: 
   if ((liteSkip() & 4u) == 0u && dot(nS, Lp) > -0.05) {
     // (T6: the cascades from the ground itself — no nearer march here: their texels the reach's floor —, the slope's own
     // reach by the surface's normal — the mesh's: the map's triangles)
-    let sn = SUN_N;
+    // (2 Jan 2027 — the ground's reach by its own slope, its level's smooth normal: by the vertical, a slope turned from the Sun shadowed
+    // its own triangles — waves and triangles over the Mont Blanc's glaciers)
+    // (never shorter than the vertical's, nor longer than a Sun 17° over that slope asks — 62 m in the far cascade —: along a wall, 390 m
+    // let the dawn through a cliff)
     SUN_N = nS;
+    let up = dot(nS, Lp);
+    let over = dot(SUN_GROUND, Lp);
+    if (!mesh && over > 0.0 && over < up) {
+      SUN_N = SUN_GROUND;
+      SUN_LEAST = clamp(up, 0.05, 0.3);
+    }
     let far = sunShadowFarAt(dirW * tM, 0.0);
-    SUN_N = sn;
+    SUN_N = vec3f(0.0);
     // (H5: past the cascades — and the blockers beyond their box —, the relief cache's horizons; their min: a penumbra both
     // see — the same crest in both — darkened once, not twice)
     var sunVis = select(1.0, far.x, far.x >= 0.0);
@@ -19205,6 +19218,7 @@ fn liteSurface(gq: vec3f, q: vec3f, ph: vec3f, rd: vec3f, look: vec3f, tM: f32, 
     Ls: vec3f, Lp: vec3f, Li: vec3f, E: vec3f, isTree: bool, anchored: bool, at: RasterAttr) -> vec3f {
   var m = liteMaterial(gq, q, ph, rd, look, tM, fp, fx, fy, tn, hG, Ls, Lp, Li, E, isTree, anchored, at);
   if (at.vis && !isTree) { m.ng = atNg(at, gq); }
+  SUN_GROUND = tn;
   return liteLight(gq, q, tM, fx, fy, hG, look, Ls, Lp, Li, E, isTree, at, m);
 }
 // (a raster pixel's surface G at tM metres along its jittered ray — shadeLite's — given the air and the clouds before it: liteFinish
@@ -19626,6 +19640,7 @@ fn shadeLiteLight(@builtin(global_invocation_id) at0: vec3u, @builtin(workgroup_
   let fp = pixFoot() * tH;
   var tn = vec3f(0.0);
   if ((liteSkip() & 16u) == 0u || (liteSkip() & 65536u) == 0u) { tn = terrainRasterNormal(centre); }
+  SUN_GROUND = tn;
   var nFoot = tn;
   if (dot(nFoot, nFoot) < 0.5 || (liteSkip() & 65536u) != 0u) { nFoot = q; }
   let fx = earthFootOn(q, rd, squashed(toBody(P.camRight.xyz), ab), fp, nFoot);

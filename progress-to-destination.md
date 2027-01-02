@@ -406,6 +406,16 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-02 00:50 UTC — Glaciers sans vagues d'ombre, essais qui voient un refus (§7, §8 ; `fix/refus-ign`)
+
+- Contribution à la destination : une pente ne s'ombre plus elle-même ; un essai ne presse plus un fournisseur qui a dit non.
+- Réalisé : `trace.wgsl liteSun` (marge de l'ombre selon la pente du sol), `terrain-raster-hint.ts` ; `tests/e2e/lib/earth-cache.ts` (`denied`, `tooManyAsked`), `app.ts`.
+- Mesuré (M1 Max, ancien et nouveau dans une même page) : Mont Blanc, 27 % de l'image éclaircie, vagues et triangles disparus ([planche](docs/progress/cadrages/ombre-glaciers-avant-apres.jpg)) ; Cervin le soir et Yosemite
+  à l'aube, 0,07 et 0,05 % de pixels changés (témoins 0,06 et 0,03) ; coût du sol −0,15 à +0,03 ms (témoins 0,02 à 0,12).
+- Écarté : une première version sans borne éclairait une falaise à l'ombre à Yosemite.
+- Gardes : `tests/sun-shadow-slope.test.ts` (l'ancienne règle y est vue), `tests/earth-cache.test.ts` (429 injecté).
+- Limites : de fines lignes restent sur la neige en France, venues du relevé de l'IGN (registre) ; kerr-mini et iPad non mesurés.
+
 ### 2027-01-01 23:50 UTC — Photos du sol au zoom : Mont Blanc, vol bas, carte perdue (§7, §8, §19 ; `feat/z4-images`)
 
 - Contribution à la destination : les preuves qui manquaient au lot du dessous ; aucun code du jeu changé.

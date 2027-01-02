@@ -152,8 +152,23 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 - **MacBook** : liste rafraîchie le 1er janvier (accord de Sam), l'ancienne et ses 3,2 Go de fichiers gardés ; les bâtiments étrangers se retéléchargent là où un essai repasse (132 Mo pour Amsterdam et
   Naples). **kerr-mini** : pas touché, il dira « AUCUN BÂTIMENT ».
 
-### Nos essais ne comptent pas un refus de l'IGN comme un échec (1er janvier 2027)
+### Mont Blanc au zoom : vagues et triangles réglés ; restent de fines lignes, venues du relevé de l'IGN (2 janvier 2027)
 
+- **Vu** par la coordination sur la [planche](progress/cadrages/photos-zoom-avant-apres.jpg) (champ 9°, depuis Chamonix, 45,9341 N, 6,8379 E, M1 Max) : les deux motifs couvrent les glaciers, avant comme après. Les photos
+  nettes au zoom (Z4) n'en sont donc pas la cause.
+- **Les vagues et les triangles : réglés** le 2 janv. 2027 (`fix/refus-ign`, [avant et après](progress/cadrages/ombre-glaciers-avant-apres.jpg)). La grille de zoom (Z1) n'y était pour rien. C'était l'ombre du relief : la marge qui
+  empêche une pente de se faire de l'ombre à elle-même était celle d'un sol plat, trop courte sur un versant qui tourne le dos au Soleil. Elle suit maintenant la pente, bornée à 62 m, jamais plus courte qu'avant.
+  Ailleurs (Cervin le soir, Yosemite à l'aube), l'image ne change pas plus que le témoin ; coût du sol sous le bruit. Gardé par `tests/sun-shadow-slope.test.ts`.
+- **Les fines lignes est-ouest : cause trouvée, pas corrigé.** L'IGN garde son relief au pas de 9,54 m du nord au sud ; nous le demandons au pas de 6,66 m (niveau 14). L'écart entre les deux revient tous les 22,0 m, et
+  c'est le pas mesuré dans ses réponses brutes, au glacier comme dans la vallée, pour ses deux relevés. D'est en ouest les deux pas sont égaux : aucune ligne.
+- **Portée, déduite, pas vue** : tout le relief de la France, à tous les niveaux. Visible surtout sur une neige lisse, à longue focale.
+- **Pistes** : lisser du nord au sud sur un point et demi au décodage (gratuit, un peu moins de détail partout en France), ou demander deux fois plus de points dans ce sens (le double de données). Les deux changent le relief
+  de toute la France : à décider avec Sam.
+
+### ~~Nos essais ne comptent pas un refus de l'IGN comme un échec~~ réglé le 2 janvier 2027 (`fix/refus-ign`)
+
+- **Réglé** : un 429 fait échouer l'essai à sa fermeture, et plus rien n'est demandé à ce fournisseur après le premier. Les 403 et 503 sont dits, sans échec. Témoin dans la vraie page : avec un 429 injecté, une seule demande part et
+  l'essai échoue ; gardé par `tests/earth-cache.test.ts`.
 - **Lu dans le code** : `tests/e2e/lib/earth-cache.ts` n'ajoute à `failed` que les demandes qui lèvent une erreur. Une réponse 429 est transmise à la page et comptée comme reçue : un essai qui s'arrête « au premier
   échec » ne la voit pas.
 - **Portée** : Étretat, le 1er janvier, s'appuyait sur ce compteur ; vérifié après coup, ses 62 demandes ont toutes leur réponse gardée sur le disque, donc aucun refus. Le Mont Blanc surveillait les réponses.

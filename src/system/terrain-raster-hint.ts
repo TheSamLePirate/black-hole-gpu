@@ -147,7 +147,7 @@ fn sunCascadeRead(k: u32, x: f32, y: f32, dz: f32, base: f32, H: f32, L: vec4f) 
   let N = n.y;
   var reach = max(base, 3.0 * H / f32(N));
   if (dot(SUN_N, SUN_N) > 0.5) {
-    let cl = clamp(dot(SUN_N, L.xyz), 0.05, 1.0);
+    let cl = clamp(dot(SUN_N, L.xyz), SUN_LEAST, 1.0);
     reach = max(reach, 4.0 * H / f32(N) * sqrt(1.0 - cl * cl) / cl);
   }
   let at = vec2i(vec2f((x * 0.5 + 0.5) * f32(N), (0.5 - y * 0.5) * f32(N))) + vec2i(i32(k) * N, 0);
