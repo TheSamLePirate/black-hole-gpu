@@ -3327,7 +3327,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2027-01-02T02:01:25Z sur `d2f9c59fc` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2027-01-02T02:03:31Z sur `1bedc6f13` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **189 sites de création de pipeline** (128 rendu, 61 calcul, dont 145 asynchrones) et 76 `createShaderModule` dans 59 fichiers ; **75 programmes WGSL** (37 fichiers .wgsl, 38 chaînes dans le TypeScript) ; **89 libellés de passes** du profileur GPU (+ 23 sites à libellé dynamique).
 
@@ -3459,7 +3459,7 @@ _Généré le 2027-01-02T02:01:25Z sur `d2f9c59fc` (arbre de travail). Ne pas é
 | `src/renderer.ts:14300` | compute async | `cloudShadow` | `cloudShadow` |
 | `src/renderer.ts:14383` | compute async | `cloudLightVolume` | `cloudLightVolume` |
 | `src/renderer.ts:14466` | compute async | `skyAmbient` | `skyAmbient` |
-| `src/renderer.ts:17953` | compute async | `precision probe` | `probe` |
+| `src/renderer.ts:17954` | compute async | `precision probe` | `probe` |
 | `src/scanner/pass.ts:261` | compute async | `scanner` | `scan` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/sea/near-sea.ts:573` | compute async | — | — |
@@ -3741,9 +3741,9 @@ _Généré le 2027-01-02T02:01:25Z sur `d2f9c59fc` (arbre de travail). Ne pas é
 | `scenery raster cull` | `src/renderer.ts:16871` | 1 |
 | `ground occlusion` | `src/renderer.ts:16938` | 1 |
 | `trees' shadow map` | `src/renderer.ts:16943` | 1 |
-| `horizon bake` | `src/renderer.ts:17250` | 1 |
-| `gis drape` | `src/renderer.ts:17453` | 1 |
-| `gis lines` | `src/renderer.ts:17470` | 1 |
+| `horizon bake` | `src/renderer.ts:17251` | 1 |
+| `gis drape` | `src/renderer.ts:17454` | 1 |
+| `gis lines` | `src/renderer.ts:17471` | 1 |
 | `ship: shadow on the sea` | `src/ship.ts:3349` | 1 |
 | `ship probe: mips` | `src/ship.ts:3368` | 1 |
 | `ship probe: GGX` | `src/ship.ts:3380` | 1 |
@@ -3786,8 +3786,8 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:16595` — `label`
 - `src/renderer.ts:16902` — `label`
 - `src/renderer.ts:16969` — `label`
-- `src/renderer.ts:18103` — `label`
-- `src/renderer.ts:18113` — `label`
+- `src/renderer.ts:18104` — `label`
+- `src/renderer.ts:18114` — `label`
 - `src/sea/near-sea.ts:883` — `label`
 - `src/ship.ts:1400` — `label`
 
@@ -3828,7 +3828,7 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | giant cloud formations | `src/noise3d.ts:405` |
 | render pass | `src/renderer.ts:6600` |
 | compute pass | `src/renderer.ts:10588` |
-| compute pass | `src/renderer.ts:17973` |
+| compute pass | `src/renderer.ts:17974` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | compute pass | `src/sea/fft-gpu.ts:283` |
 | render pass | `src/ship.ts:5219` |

@@ -17136,6 +17136,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     this.nearMeshes?.dispose();
     this.nearMeshes = null;
     this.sceneryRaster?.dispose();
+    this.treeFeet?.dispose();
     this.device.destroy();
   }
 
