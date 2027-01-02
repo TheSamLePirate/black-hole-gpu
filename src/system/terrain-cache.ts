@@ -441,15 +441,7 @@ export class TerrainCache {
           );
         }
       }
-      this.input ??= this.device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: { buffer: sources.params } },
-          { binding: 4, resource: sources.sampler },
-          { binding: 21, resource: sources.elevation.createView() },
-          { binding: 28, resource: sources.tiles.createView({ dimension: "2d-array" }) },
-        ],
-      });
+      this.input ??= this.inputOf(pipeline, sources);
       // (T4: the fade's pass — a level's heights as drawn into its previous ones —, its table bound read-write)
       const fade = this.fadePipeline;
       if (fade && this.fadeTable !== sources.table) {
@@ -520,6 +512,18 @@ export class TerrainCache {
     return bake.length > 0;
   }
 
+  private inputOf(pipeline: GPUComputePipeline, sources: TerrainCacheSources): GPUBindGroup {
+    return this.device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: sources.params } },
+        { binding: 4, resource: sources.sampler },
+        { binding: 21, resource: sources.elevation.createView() },
+        { binding: 28, resource: sources.tiles.createView({ dimension: "2d-array" }) },
+      ],
+    });
+  }
+
   /** One grid more on a level's lattice, at the caller's window, into the caller's buffer: the zoom grid (terrain-zoom.ts). The table, the
    *  levels and what reads them are left alone. False: not compiled, nothing to bake from yet. */
   bakeApart(
@@ -529,6 +533,8 @@ export class TerrainCache {
     tilesRef: readonly [number, number, number] | null,
     out: { uniform: GPUBuffer; heights: GPUBuffer },
     timestamp?: () => GPUComputePassDescriptor,
+    /** other tiles than the page's, and the parameters that place them (terrain-zoom-fine.ts) */
+    from?: { params: GPUBuffer; tiles: GPUTexture },
   ): boolean {
     const { pipeline, sources } = this;
     if (this.disposed || !pipeline || !sources || !this.input) return false;
@@ -537,7 +543,7 @@ export class TerrainCache {
     this.device.queue.writeBuffer(out.uniform, 32, terrainCacheTiles(window, round, tilesRef));
     const pass = enc.beginComputePass(timestamp?.());
     pass.setPipeline(pipeline);
-    pass.setBindGroup(0, this.input);
+    pass.setBindGroup(0, from ? this.inputOf(pipeline, { ...sources, ...from }) : this.input);
     pass.setBindGroup(
       1,
       this.device.createBindGroup({

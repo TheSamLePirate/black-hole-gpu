@@ -114,6 +114,7 @@ import {
   type TerrainRing,
 } from "./system/terrain-raster";
 import { TerrainZoom, windowHas, ZOOM_LEVEL, ZOOM_OVER, ZOOM_RIM, type ZoomDraw, zoomField, zoomRasterShader } from "./system/terrain-zoom";
+import { FINE_LEVEL, FineTiles, fineFor, fineHolds, fineMeets, fineRasterShader, TerrainZoomFine } from "./system/terrain-zoom-fine";
 import { gridFor, type SightView } from "./system/terrain-zoom-sight";
 import {
   SCENERY_RASTER_LOD,
@@ -15463,6 +15464,30 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   photoZoomOn = true;
   private zoomCalled = false;
   private zoomDrawn: ZoomDraw | null = null;
+  /** the finer grid inside it, 9.6 m (terrain-zoom-fine.ts) */
+  private terrainFine: TerrainZoomFine | null = null;
+  /** (a measure's lever) the finer grid allowed */
+  terrainFineOn = true;
+  private fineAim: SeenGround | null = null;
+  get terrainFineStats() {
+    const z = this.terrainFine;
+    return z
+      ? {
+          ready: z.ready,
+          drawn: !!this.zoomDrawn?.finer,
+          window: z.place.window && { ...z.place.window },
+          aim: this.fineAim && { ...this.fineAim },
+          share: z.place.share,
+          gone: z.place.gone,
+          moves: z.place.moves,
+          bakes: z.bakes,
+          frames: z.frames,
+          indices: z.indexCount,
+          bytes: z.bytes,
+          tiles: { place: z.tiles.place, in: z.tiles.tiles.filter(Boolean).length, asked: z.tiles.asked, ended: z.tiles.ended },
+        }
+      : null;
+  }
   get terrainZoomStats() {
     const z = this.terrainZoom;
     return z
@@ -15564,7 +15589,69 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     f[30] = frame[30]!;
     f[31] = frame[31]!;
     f[23] = f[23]! * (1 - 1e-5 * (ZOOM_LEVEL - level));
-    return { grid: Z, window: w, frame: f, within };
+    return { grid: Z, window: w, frame: f, within, finer: this.fineGrid(enc, frame, f[23]!, w, within, cache, now, target, s) };
+  }
+  /** The finer grid inside the zoom's, where the view looks most, once its own tiles are in (terrain-zoom-fine.ts). */
+  private fineGrid(
+    enc: GPUCommandEncoder,
+    frame: Float32Array<ArrayBuffer>,
+    depth: number,
+    parent: TerrainWindow,
+    within: TerrainWindow | null,
+    cache: TerrainCache,
+    now: number,
+    target: Target,
+    s: Settings,
+  ): ZoomDraw | null {
+    const Z = this.terrainZoom!,
+      S = Z.sight;
+    const called = this.terrainFineOn && this.zoomCalled && this.earthTiles.filtered;
+    if (!called && !this.terrainFine) return null;
+    const F = (this.terrainFine ??= new TerrainZoomFine(
+      this.device,
+      () => fineRasterShader(zoomRasterShader(terrainRasterShader(this.traceSource))),
+      [{ format: TERRAIN_RASTER_FORMAT }, NO_MOTION, { format: TERRAIN_RASTER_ID_FORMAT }],
+      Z,
+      new FineTiles(this.earthTiles.zoomSource),
+    ));
+    const want = called && Z.aim && S.reads ? fineFor(S.seen, S.all, F.place.window, parent, within) : null;
+    F.tiles.step(now, want);
+    // (its tiles not in yet: where it stood, or nowhere)
+    if (!want || F.tiles.ended) this.fineAim = null;
+    else if (F.tiles.has(want.lon, want.lat)) this.fineAim = want;
+    F.frameParams = { all: this.paramsF as Float32Array<ArrayBuffer>, tiles: 69 * 4, z0: TILE_Z0, vec4s: TILE_PARAM_VEC4S };
+    const drawn = F.update(
+      enc,
+      now,
+      this.fineAim,
+      [],
+      cache,
+      null,
+      [],
+      `${this.earthMaps.tier}|${seaTide()}`,
+      () => 0,
+      () => this.prof.pass("terrain zoom fine"),
+      this.filmOpening,
+    );
+    const w = F.place.window;
+    // (off the zoom grid's settled part, or over the camera's own 38 m ground: nothing for its edge to stand on)
+    if (!drawn || !w || !fineHolds(w, parent) || fineMeets(w, within)) return null;
+    const cv = this.context.canvas as HTMLCanvasElement;
+    const f = terrainRasterFrame(
+      this.lastNear!,
+      this.lastCam!,
+      w,
+      FINE_LEVEL,
+      target,
+      { width: cv.width, height: cv.height },
+      "depth",
+      s.fov,
+      1,
+    );
+    f[30] = frame[30]!;
+    f[31] = frame[31]!;
+    f[23] = depth * (1 + 1e-5);
+    return { grid: F, window: w, frame: f, within: null };
   }
 
   /**
@@ -16936,6 +17023,8 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     if (this.zoomDrawn && this.terrainZoom) {
       const z = this.terrainZoom;
       this.sunMeshKey += `;zoom:${z.bakes}:${Math.ceil(4 * z.place.share)}:${Math.ceil(4 * z.place.gone)}`;
+      const f = this.zoomDrawn.finer ? this.terrainFine : null;
+      if (f) this.sunMeshKey += `;fine:${f.bakes}:${Math.ceil(4 * f.place.share)}:${Math.ceil(4 * f.place.gone)}`;
     }
     this.encodeSunShadow(enc, drawn);
     // (Q4 L2a: the ground's occlusion from this frame's distances, before the shading reads it — off: 1 written, nothing stale)

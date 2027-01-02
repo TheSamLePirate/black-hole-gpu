@@ -82,6 +82,7 @@ import { STREET_CELL_Z } from "./street-level";
 import { StreetLevelBook, SURVEYS_KEPT } from "./street-level-book";
 import { AIM_SPAN, type PhotoAim, type PhotoPlace, photoPlace, samePlace, tilesSeen } from "./photo-aim";
 import { type DecodeReply, type DecodeRequest, decodeTile, ORTHO_FIT, pixels as decodePixels } from "./tile-decode";
+import type { FineSource } from "./terrain-zoom-fine";
 import { edgesOf, SEAM, sameEdges, seamed, seamSides, sideBit } from "./tile-seams";
 import { loadTrace } from "../load/trace";
 import { LOAD_STATE, type LoadLevel } from "../scanner/load-map";
@@ -4931,6 +4932,33 @@ export class EarthTiles {
   private wantHas(L: Level, x: number, y: number) {
     return inside(L.want, x, y) || inside(L.want, x - L.n, y) || inside(L.want, x + L.n, y);
   }
+  /**
+   * The zoom's finer grid's tiles (terrain-zoom-fine.ts): a survey's alone, read where the loader has them already, else asked for it and
+   * given to it — never put in a window, in the memory nor round a craft: what is touched cannot depend on where one looks.
+   */
+  readonly zoomSource: FineSource = {
+    held: (z, x, y) => {
+      const L = this.levels[z - Z0]!,
+        k = this.keyOf(L, x, y),
+        s = this.slotOf(L, x, y);
+      const h = L.key[s] === k && !this.standInKeys.has(k) ? L.data[s] : this.cache.get(k)?.h;
+      return h && surveyed(h) ? h : null;
+    },
+    get: async (z, x, y, signal) => {
+      const n = 2 ** z,
+        xw = ((x % n) + n) % n;
+      const src = this.reliefOn ? tileSource(NATIONAL, n, xw, y) : null;
+      if (!src || z < src.heightsFrom) return null;
+      const all = AbortSignal.any([signal, AbortSignal.timeout(NATIONAL_TIMEOUT_MS)]);
+      const h = await nationalHeights(src, z, xw, y, all);
+      if (!surveyed(h)) return null;
+      return flattenInland(z, xw, y, h, all, true, src.id === "ign");
+    },
+    // (after everything the ground waits for: the windows', the crafts', the photographs')
+    idle: () => !this.inflight.size && !this.refining.size && !this.nationalQueue.length && !this.orthoInflight.size && !this.anyPending,
+    // (the IGN's one at a time: a craft's own never waits for more than one turn of its rate)
+    together: (z, x, y) => (tileSource(NATIONAL, 2 ** z, x, y)?.id === "ign" ? 1 : 3),
+  };
   /** a tile's heights arriving (a load, a refine, the memory, a put): kept if a craft's ground wants them (never a stand-in's) */
   private anchorSeen(key: string, h: Float32Array) {
     if (this.anchorTiles.has(key) && !this.standInKeys.has(key)) this.anchorH.set(key, { h, gen: this.gen });

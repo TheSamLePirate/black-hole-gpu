@@ -64,6 +64,12 @@ export class ZoomPlace {
   moves = 0;
   private start = 0;
   private last = 0;
+  /** its lattice's level, how far the place looked at may stand from its middle, its rim [nodes] (terrain-zoom-fine.ts: others) */
+  constructor(
+    readonly level = ZOOM_LEVEL,
+    private hold = ZOOM_HOLD,
+    private rim: number = ZOOM_RIM[1],
+  ) {}
 
   /** A frame: `aim` the ground to refine (null: none), `dirty` whether the heights under it have changed, `whole` a film's first image —
    *  no fade in it. True: its heights to be baked now, for `window`, into `slot`. */
@@ -88,7 +94,8 @@ export class ZoomPlace {
       if (this.gone >= 1) this.window = this.old = null;
       return false;
     }
-    const per = TERRAIN_CACHE_ROUNDS[ZOOM_LEVEL]! / (2 * Math.PI);
+    const round = TERRAIN_CACHE_ROUNDS[this.level]!,
+      per = round / (2 * Math.PI);
     const at = { i: Math.floor(aim.lon * per) - LAST / 2, j: Math.floor(aim.lat * per) - LAST / 2 };
     const w = this.window;
     if (!w) {
@@ -96,9 +103,9 @@ export class ZoomPlace {
       return this.place(at, now, false);
     }
     this.gone = Math.max(0, this.gone - dt / ZOOM_FADE_MS);
-    const off = Math.max(Math.abs(zoomOffset(w.i, at.i, TERRAIN_CACHE_ROUNDS[ZOOM_LEVEL]!)), Math.abs(at.j - w.j));
+    const off = Math.max(Math.abs(zoomOffset(w.i, at.i, round)), Math.abs(at.j - w.j));
     // (a fade under way ended first, or the surface shown would jump — but where the view has left the grid: nothing of it is looked at)
-    if (off > ZOOM_HOLD && (this.share === 0 || off > LAST / 2 - ZOOM_RIM[1])) return this.place(at, now, this.share === 0);
+    if (off > this.hold && (this.share === 0 || off > LAST / 2 - this.rim)) return this.place(at, now, this.share === 0);
     if (dirty && this.share === 0) return this.place(w, now, true);
     return false;
   }
@@ -128,9 +135,9 @@ export function zoomUniform(place: ZoomPlace, over: readonly TerrainWindow[], ba
   return f;
 }
 
-/** the grid's place in a coarser ring's cut: a ring's node v stands at v × ratio + hole on it */
-export function zoomHole(w: TerrainWindow, ring: TerrainWindow, level: number): { hole: [number, number]; ratio: number } {
-  const round = TERRAIN_CACHE_ROUNDS[ZOOM_LEVEL]!;
+/** the grid's place in a coarser ring's cut: a ring's node v stands at v × ratio + hole on it (`of`: the grid's level) */
+export function zoomHole(w: TerrainWindow, ring: TerrainWindow, level: number, of = ZOOM_LEVEL): { hole: [number, number]; ratio: number } {
+  const round = TERRAIN_CACHE_ROUNDS[of]!;
   const ratio = round / TERRAIN_CACHE_ROUNDS[level]!;
   return { hole: [zoomOffset(w.i, ratio * ring.i, round), ratio * ring.j - w.j], ratio };
 }
@@ -206,11 +213,13 @@ export interface ZoomDraw {
   window: TerrainWindow;
   frame: Float32Array<ArrayBuffer>;
   within: TerrainWindow | null;
+  /** the finer grid that stands inside it (terrain-zoom-fine.ts), its place cut out of this one */
+  finer?: ZoomDraw | null;
 }
 
 /** The grid on the GPU: made at the first zoom, given back a minute after the last. */
 export class TerrainZoom {
-  readonly place = new ZoomPlace();
+  readonly place: ZoomPlace;
   /** the ground it is for, as the image shows it */
   aim: SeenGround | null = null;
   readonly sight: ZoomSight;
@@ -225,7 +234,7 @@ export class TerrainZoom {
   private sunPipe: GPURenderPipeline | null = null;
   private asked = false;
   private failed = false;
-  private made: {
+  protected made: {
     heights: [GPUBuffer, GPUBuffer];
     bake: [GPUBuffer, GPUBuffer];
     zoom: GPUBuffer;
@@ -237,7 +246,7 @@ export class TerrainZoom {
   private vertexWritten = false;
   private binds: {
     sources: TerrainCacheSources;
-    slot: number;
+    slot: string;
     ground: GPUBindGroup;
     heights: GPUBindGroup;
     suns: Map<GPUBuffer, GPUBindGroup>;
@@ -251,11 +260,36 @@ export class TerrainZoom {
 
   /** `code`: its module (zoomRasterShader), asked at the first zoom alone */
   constructor(
-    private device: GPUDevice,
+    protected device: GPUDevice,
     private code: () => string,
     private targets: Iterable<GPUColorTargetState | null>,
+    private as: { level: number; hold: number; rim: number; label: string } = {
+      level: ZOOM_LEVEL,
+      hold: ZOOM_HOLD,
+      rim: ZOOM_RIM[1],
+      label: "terrain zoom grid",
+    },
   ) {
+    this.place = new ZoomPlace(as.level, as.hold, as.rim);
     this.sight = new ZoomSight(device);
+  }
+  /** its heights for its place now, into `out`; false: not to be had yet */
+  protected bake(
+    enc: GPUCommandEncoder,
+    cache: TerrainCache,
+    tilesRef: readonly [number, number, number] | null,
+    out: { uniform: GPUBuffer; heights: GPUBuffer },
+    stamp: () => GPUComputePassDescriptor,
+  ): boolean {
+    return cache.bakeApart(enc, this.place.window!, this.as.level, tilesRef, out, stamp);
+  }
+  /** where it stands, for its shader */
+  protected writeUniform(over: readonly TerrainWindow[], base: (level: number) => number): void {
+    this.device.queue.writeBuffer(this.made!.zoom, 0, zoomUniform(this.place, over, base));
+  }
+  /** what its bind groups were made for, besides the sources */
+  protected bindKey(): string {
+    return String(this.place.slot);
   }
 
   /** its heights as the last frame drew them, and how much of them shows over the coarser ground (0 … 1); null: none (tree-feet.ts) */
@@ -277,12 +311,12 @@ export class TerrainZoom {
     if (this.asked) return;
     this.asked = true;
     const d = this.device;
-    const module = d.createShaderModule({ code: this.code(), label: "terrain zoom grid" });
+    const module = d.createShaderModule({ code: this.code(), label: this.as.label });
     const buffers: GPUVertexBufferLayout[] = [{ arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: "float32x3" }] }];
     const primitive: GPUPrimitiveState = { topology: "triangle-list", cullMode: "none" };
     Promise.all([
       d.createRenderPipelineAsync({
-        label: "terrain zoom grid",
+        label: this.as.label,
         layout: "auto",
         vertex: { module, entryPoint: "terrainVs", buffers },
         fragment: { module, entryPoint: "ringFs", targets: this.targets },
@@ -290,7 +324,7 @@ export class TerrainZoom {
         depthStencil: { format: "depth32float", depthWriteEnabled: true, depthCompare: "greater" },
       }),
       d.createRenderPipelineAsync({
-        label: "terrain zoom shadow",
+        label: `${this.as.label} shadow`,
         layout: "auto",
         vertex: { module, entryPoint: "terrainSunVs", buffers },
         primitive,
@@ -311,12 +345,13 @@ export class TerrainZoom {
   /** whether the heights under the grid have changed since they were baked, the changes calm */
   private dirty(now: number, changes: readonly TileChange[], revision: string): boolean {
     const w = this.place.window;
-    const per = TERRAIN_CACHE_ROUNDS[ZOOM_LEVEL]! / (2 * Math.PI);
+    const round = TERRAIN_CACHE_ROUNDS[this.as.level]!,
+      per = round / (2 * Math.PI);
     for (const c of changes) {
       if (c.seq <= this.seen) continue;
       if (!w || c.z < 0) this.changedAt ||= now;
       else {
-        const x0 = zoomOffset(w.i, c.lon0 * per, TERRAIN_CACHE_ROUNDS[ZOOM_LEVEL]!),
+        const x0 = zoomOffset(w.i, c.lon0 * per, round),
           x1 = x0 + (c.lon1 - c.lon0) * per;
         if (x1 >= 0 && x0 <= LAST && c.lat1 * per >= w.j && c.lat0 * per <= w.j + LAST) this.changedAt = now;
       }
@@ -363,7 +398,7 @@ export class TerrainZoom {
     if (P.step(now, aim, this.dirty(now, changes, revision), whole)) {
       const m = (this.made ??= this.make());
       const k = P.slot;
-      if (!cache.bakeApart(enc, P.window!, ZOOM_LEVEL, tilesRef, { uniform: m.bake[k], heights: m.heights[k] }, stamp)) {
+      if (!this.bake(enc, cache, tilesRef, { uniform: m.bake[k], heights: m.heights[k] }, stamp)) {
         // (its heights not to be had yet: as if it had not moved)
         Object.assign(P, was);
         return false;
@@ -375,7 +410,7 @@ export class TerrainZoom {
       if (this.made && now - this.used > ZOOM_KEPT_MS) this.free();
       return false;
     }
-    this.device.queue.writeBuffer(this.made!.zoom, 0, zoomUniform(P, over, base));
+    this.writeUniform(over, base);
     return true;
   }
 
@@ -398,19 +433,28 @@ export class TerrainZoom {
   }
 
   /** its mesh: `cut(hole)` the level's plain grid without what lies under the 38 m level's own ground */
-  mesh(draw: ZoomDraw, plain: () => Float32Array, cut: (hole: [number, number]) => { kept: Uint32Array; n: number; starts: Uint32Array }) {
+  mesh(
+    draw: ZoomDraw,
+    plain: () => Float32Array,
+    cut: (
+      hole: [number, number],
+      also?: { hole: [number, number]; ratio: number },
+    ) => { kept: Uint32Array; n: number; starts: Uint32Array },
+  ) {
     const m = this.made!;
     if (!this.vertexWritten) {
       this.device.queue.writeBuffer(m.vertex, 0, plain() as Float32Array<ArrayBuffer>);
       this.vertexWritten = true;
     }
-    const round = TERRAIN_CACHE_ROUNDS[ZOOM_LEVEL]!;
-    const { window: w, within: o } = draw;
+    const { level } = this.as,
+      round = TERRAIN_CACHE_ROUNDS[level]!;
+    const { window: w, within: o, finer } = draw;
     // (no window of it: as far off as none of it is under)
     const hole: [number, number] = o ? [zoomOffset(o.i, w.i, round), w.j - o.j] : [4 * LAST, 4 * LAST];
-    const key = hole.join(":");
+    const also = finer ? zoomHole(finer.window, w, level, finer.grid.as.level) : undefined;
+    const key = `${hole.join(":")}|${also?.hole.join(":") ?? ""}`;
     if (key === this.meshKey) return;
-    const { kept, n, starts } = cut(hole);
+    const { kept, n, starts } = cut(hole, also);
     this.device.queue.writeBuffer(m.index, 0, kept as Uint32Array<ArrayBuffer>, 0, n);
     this.indexCount = n;
     this.starts = starts;
@@ -420,7 +464,7 @@ export class TerrainZoom {
   private bindings(sources: TerrainCacheSources) {
     const d = this.device,
       m = this.made!,
-      slot = this.place.slot;
+      slot = this.bindKey();
     const B = this.binds;
     if (B && B.slot === slot && (Object.keys(sources) as (keyof TerrainCacheSources)[]).every((k) => B.sources[k] === sources[k])) return B;
     const heights = (p: GPURenderPipeline) =>
@@ -445,11 +489,15 @@ export class TerrainZoom {
       sunHeights: heights(this.sunPipe!),
     });
   }
-  private own(sources: TerrainCacheSources): GPUBindGroupEntry[] {
+  protected own(sources: TerrainCacheSources): GPUBindGroupEntry[] {
+    return this.ownFor(sources, this.made!.frame);
+  }
+  /** (its heights and the coarser grounds', for the grid itself and the one that stands on it) */
+  ownFor(sources: TerrainCacheSources, frame: GPUBuffer): GPUBindGroupEntry[] {
     const m = this.made!,
       slot = this.place.slot;
     return [
-      { binding: 0, resource: { buffer: m.frame } },
+      { binding: 0, resource: { buffer: frame } },
       { binding: 1, resource: { buffer: sources.table } },
       { binding: 8, resource: { buffer: m.zoom } },
       { binding: 9, resource: { buffer: m.heights[slot] } },

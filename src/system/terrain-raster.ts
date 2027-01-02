@@ -1526,13 +1526,17 @@ export class TerrainRaster {
     // (the zoom grid, where the view looks under a narrow field)
     if (zoom) {
       const plain = terrainRasterMesh(zoom.window, ZOOM_LEVEL, new Float32Array(4));
-      zoom.grid.mesh(
-        zoom,
-        () => plain.vertices,
-        (hole) => ringCut(plain, hole, 1),
-      );
-      zoom.grid.set(pass, zoom, sources);
-      this.drawGround(pass, zoom.frame, zoom.grid.starts, zoom.grid.indexCount);
+      // (and the finer one inside it: the same plain grid, on its own lattice)
+      for (const z of [zoom, zoom.finer]) {
+        if (!z) continue;
+        z.grid.mesh(
+          z,
+          () => plain.vertices,
+          (hole, also) => ringCut(plain, hole, 1, also),
+        );
+        z.grid.set(pass, z, sources);
+        this.drawGround(pass, z.frame, z.grid.starts, z.grid.indexCount);
+      }
       this.zoomLast = { ...zoom, sources };
     }
     // (past the last of them, to the horizon)
@@ -2086,8 +2090,11 @@ export class TerrainRaster {
       // (the zoom grid as the image has it: a crest drawn finer casts its own shadow)
       const z = this.zoomLast;
       if (z && k > 0) {
-        z.grid.set(pass, z, z.sources, this.sunUniforms[k]!);
-        cast(z.frame, z.grid.starts, z.grid.indexCount);
+        for (const g of [z, z.finer]) {
+          if (!g) continue;
+          g.grid.set(pass, g, z.sources, this.sunUniforms[k]!);
+          cast(g.frame, g.grid.starts, g.grid.indexCount);
+        }
         if (!scenery) {
           pass.setPipeline(pipe);
           pass.setBindGroup(1, this.sunHeightBind!);
