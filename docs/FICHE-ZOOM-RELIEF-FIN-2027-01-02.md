@@ -49,6 +49,14 @@ kerr-mini et iPad : « non mesuré » tant qu'ils ne sont pas rendus.
 | **Sauvegardes** | un appareil posé est rechargé sur le sol lu | aller et retour d'une partie posée en pente, zoom allumé |
 | **Ce qui est posé sur le sol dessiné** (arbres, bâtiments, ponts, rivages) | sur une arête affinée, un arbre ou un toit peut flotter ou s'enfoncer | la pose des arbres lointains lit déjà la grille du zoom de Z1 ; celle des bâtiments, à vérifier. Comparer l'image entière. Un rivage ou un pont qui bouge : arrêt |
 
+**Étape 1, faite le 2 janvier** ([zoom-contact](../tests/zoom-contact.test.ts), chaque preuve avec son témoin) :
+
+- **Contact** : cent lieux, quatre vues chacun (sans zoom, zoom sur un sommet, zoom sur l'appareil, regard ailleurs). L'écart est de quelques nanomètres, l'arrondi du calcul. Ce n'est donc pas « au bit près ».
+- **Un défaut trouvé et corrigé**, sans rapport avec le zoom lui-même : au bord d'un relevé, le sol touché dépendait de la vue ([registre](PROBLEMES-A-REGLER.md)).
+- **Pistes** : leur hauteur dépend déjà un peu de la vue, sous le seuil de 0,3 m qui les déplace, sauf exception. Laissé tel quel, au registre.
+- **Sauvegarde** : un appareil posé sur une pente de plus de 10 % revient au même point, à 2 mm près au-dessus du sol, sous les quatre vues.
+- **File de demandes** : à 250 m/s, les tuiles sous l'appareil ne sont jamais demandées plus tard avec le zoom, et ne manquent pas davantage. Témoin : si le zoom prenait les places de la file commune, le sol manquerait.
+
 ## 5. Les fines lignes est-ouest de l'IGN
 
 **La cause, déjà établie** : l'IGN a un point tous les 9,54 m du nord au sud ; nous en demandons un tous les 6,66 m, et certaines rangées se répètent. **Mesuré le 2 janvier sur 537 tuiles déjà sur le disque, rien demandé** : du nord au sud, le relief est

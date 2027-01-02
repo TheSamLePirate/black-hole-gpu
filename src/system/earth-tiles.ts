@@ -82,7 +82,7 @@ import { STREET_CELL_Z } from "./street-level";
 import { StreetLevelBook, SURVEYS_KEPT } from "./street-level-book";
 import { AIM_SPAN, type PhotoAim, type PhotoPlace, photoPlace, samePlace, tilesSeen } from "./photo-aim";
 import { type DecodeReply, type DecodeRequest, decodeTile, ORTHO_FIT, pixels as decodePixels } from "./tile-decode";
-import { edgesOf, sameEdges, seamed, seamSides, sideBit } from "./tile-seams";
+import { edgesOf, SEAM, sameEdges, seamed, seamSides, sideBit } from "./tile-seams";
 import { loadTrace } from "../load/trace";
 import { LOAD_STATE, type LoadLevel } from "../scanner/load-map";
 export { EOX_FIT, eoxColour, ORTHO_FIT, orthoColour } from "./tile-decode";
@@ -1267,6 +1267,9 @@ export const ANCHOR_MAX = 4;
  *  within it; never past the windows round a camera aboard — recentred 0.2 tile from their edge], and those within it of its path
  *  to where it will be in ANCHOR_LEAD_S (at most ANCHOR_LEAD_TILES ahead) */
 export const ANCHOR_MARGIN = 1 / 16;
+/** round the craft itself: as far as a tile beside it changes the ground there — the join of a survey to the global data (tile-seams.ts
+ *  SEAM), and the margin past it —, its own ground and its drawn ground the same */
+export const ANCHOR_JOIN = SEAM / TILE + ANCHOR_MARGIN;
 export const ANCHOR_LEAD_S = 3;
 export const ANCHOR_LEAD_TILES = 1.5;
 /** the tiles the memory's cache may hold past its size before the farthest are dropped, in one pass (EarthTiles.keep) */
@@ -1412,6 +1415,8 @@ export class EarthTiles {
    *  the crafts held, each craft's last place and motion by its id [its level's tiles, /s] */
   private anchorTiles = new Map<string, [Level, number, number]>();
   private anchorH = new Map<string, { h: Float32Array; gen: number }>();
+  /** those joined to the global data beside them, as the drawn ground is (`joined`): the heights they came from, their neighbours' */
+  private anchorJoins = new Map<string, { from: (Float32Array | null)[]; edges: (Float32Array | null)[]; h: Float32Array }>();
   private anchorZs: number[] = [];
   private anchorPts: readonly { c: Vec3; agl: number }[] = [];
   private anchorLast = new Map<string, { x: number; y: number; t: number; z: number; v: [number, number] }>();
@@ -4712,7 +4717,10 @@ export class EarthTiles {
           const key = `${z}/${((tx % L.n) + L.n) % L.n}/${ty}`;
           const s = this.slotOf(L, tx, ty);
           // (published — the GPU's —, else the world's held tile)
-          d.push(L.pubKey[s] === key ? (L.pubData[s] ?? null) : (this.anchorH.get(key)?.h ?? null));
+          // (drawn no more: the slot's last state may be older than the held one)
+          const drawn = L.pubKey[s] === key ? (L.pubData[s] ?? null) : null;
+          const held = drawn && inside(L.valid, tx, ty) ? null : (this.anchorJoins.get(key)?.h ?? this.anchorH.get(key)?.h ?? null);
+          d.push(held ?? drawn);
         }
       if (d.some((v) => !v)) continue;
       const wTiles = tx1 - tx0 + 1;
@@ -4846,13 +4854,15 @@ export class EarthTiles {
         const n = Math.ceil(l / 0.5);
         if (l > 0.05) for (let j = 1; j <= n; j++) pts.push([fx + (lx * j) / n, fy + (ly * j) / n]);
       }
-      for (const [px, py] of pts)
-        for (let y = Math.floor(py - ANCHOR_MARGIN); y <= Math.floor(py + ANCHOR_MARGIN); y++)
-          for (let x = Math.floor(px - ANCHOR_MARGIN); x <= Math.floor(px + ANCHOR_MARGIN); x++) {
+      for (const [j, [px, py]] of pts.entries()) {
+        const m = j ? ANCHOR_MARGIN : ANCHOR_JOIN;
+        for (let y = Math.floor(py - m); y <= Math.floor(py + m); y++)
+          for (let x = Math.floor(px - m); x <= Math.floor(px + m); x++) {
             if (y < 0 || y >= L.n) continue;
             const xw = ((x % L.n) + L.n) % L.n;
             tiles.set(`${z}/${xw}/${y}`, [L, xw, y]);
           }
+      }
     }
     for (const id of [...this.anchorLast.keys()]) if (!seen.has(id)) this.anchorLast.delete(id);
     this.anchorTiles = tiles;
@@ -4886,9 +4896,36 @@ export class EarthTiles {
       void this.load(L, x, y, true);
       this.started(s0);
     }
+    this.joinAnchors();
     this.contactStats.anchors = this.anchorPts.length;
     this.contactStats.tiles = tiles.size;
     this.contactStats.held = held;
+  }
+  /**
+   * The held tiles joined to the global data beside them as the drawn ones are (`joined`): a craft near a survey's edge stood on another
+   * ground — by the whole step, metres — once a view had drawn its tile (found by tests/zoom-contact.test.ts, 2 Jan 2027: a zoom from 4 km
+   * over it). Not to a neighbour whose own survey is on its way: that join goes as it comes.
+   */
+  private joinAnchors() {
+    const heldAt = (L: Level, x: number, y: number) => {
+      const k = `${L.z}/${((x % L.n) + L.n) % L.n}/${y}`;
+      return this.inflight.has(k) || this.refining.has(k) ? null : (this.anchorH.get(k)?.h ?? null);
+    };
+    for (const [k, [L, x, y]] of this.anchorTiles) {
+      const own = this.anchorH.get(k)?.h;
+      if (!own || !surveyed(own)) {
+        this.anchorJoins.delete(k);
+        continue;
+      }
+      const from: (Float32Array | null)[] = [];
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) from.push(dx || dy ? heldAt(L, x + dx, y + dy) : own);
+      // (the same arrays, their sides as they were — a coast's heights are corrected in place —: as it is)
+      const was = this.anchorJoins.get(k);
+      if (was && from.every((h, i) => h === was.from[i] && (!h || sameEdges(was.edges[i]!, h)))) continue;
+      const h = seamed(own, (dx, dy) => from[(dy + 1) * 3 + dx + 1]!, this.texelAt(L, y));
+      this.anchorJoins.set(k, { from, edges: from.map((e) => e && edgesOf(e)), h });
+    }
+    for (const k of this.anchorJoins.keys()) if (!this.anchorTiles.has(k)) this.anchorJoins.delete(k);
   }
   /** a level's window wants a tile (x wrapped or not) */
   private wantHas(L: Level, x: number, y: number) {

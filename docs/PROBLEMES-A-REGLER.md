@@ -210,6 +210,20 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 - **Restent** : un tronc de moins d'un pixel n'est pas dessiné, d'où quelques buissons d'En-Vau un peu détachés de la crête ; là où l'IGN met la forêt dans le sol lointain (calculé : au-delà de 5 à 7 km, de 2,5 à 3,5 avec le
   réglage « normal » de la portée du détail), un arbre est posé sur ce sol-là : monté de plus de 2 m pour 1 % des arbres d'En-Vau sur la grille à 153 m. **Pas mesuré** : kerr-mini, iPad.
 
+### ~~Au bord d'un relevé, le sol sous un appareil dépendait de la vue~~ : corrigé (2 janvier 2027)
+
+- **Trouvé** par l'essai [zoom-contact](../tests/zoom-contact.test.ts), sur un relief fabriqué ; jamais vu en vol. À moins de 48 texels (40 m) du bord d'un relevé, là où les données mondiales voisines ont plus
+  de 2 m d'écart, le sol dessiné rejoint ces voisines (29 décembre). Le sol tenu sous l'appareil, lui, ne les rejoignait pas. Avec 4 m d'écart entre les données, le sol touché changeait de 4,2 m à 2 texels du bord dès qu'une vue
+  proche, ou un zoom depuis 4 km au-dessus, avait fait dessiner la tuile.
+- **Corrigé** : le sol tenu prend le même raccord (`earth-tiles.ts joinAnchors`). L'essai échoue sur l'ancien code. **Pas essayé en vol** ni sur un vrai bord de relevé.
+
+### La hauteur d'une piste dépend un peu du relief chargé, donc de la vue (relevé le 2 janvier 2027)
+
+- **Vu** (`tests/zoom-contact.test.ts`) : la hauteur d'une piste du monde est la médiane du relief chargé dessous. Ce relief change avec l'altitude de la caméra, son regard et le zoom ; la hauteur aussi.
+- **En vrai, presque rien** : sur 81 pistes françaises lues dans les tuiles du disque, une seule s'écarte de plus de 0,3 m entre deux niveaux du plus fin au niveau 13 (0,4 m, à Roissy), et le jeu ne déplace une piste qu'au-delà
+  de 0,3 m. Une piste de montagne varie de 1,8 m avec le niveau 12, dessiné de très haut seulement.
+- **Piste, si un saut se voit un jour** : mesurer toujours sur un même niveau. Cela changerait la hauteur de toutes les pistes : pas fait.
+
 ### ~~Un film qui commence au zoom déforme le relief~~ : corrigé (2 janvier 2027)
 
 - **Vu** (MacBook, Cervin, champ 9°) : grands triangles à la place du relief, de la première à la dernière des 30 images du film. [Avant et après](progress/cadrages/film-zoom-avant-apres.jpg).

@@ -406,6 +406,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-02 06:45 UTC — Le sol touché ne dépend pas du zoom : prouvé avant d'affiner le relief (§7, §19 ; `feat/zoom-relief-fin`)
+
+- **Contribution à la destination** (§7 : la qualité de l'image et la caméra ne décident pas du sol de contact) : ce qu'un relief plus fin au zoom ne devra pas changer est prouvé d'abord.
+- **Réalisé** : [zoom-contact](tests/zoom-contact.test.ts), cinq preuves et leurs témoins : contact en cent lieux, hauteur de dix pistes, partie posée sauvée puis chargée, demandes de tuiles d'un appareil à 250 m/s, bord d'un relevé.
+- **Défaut trouvé et corrigé** : près du bord d'un relevé, le sol tenu sous un appareil n'avait pas le raccord du sol dessiné ; il changeait de plusieurs mètres selon la vue (`earth-tiles.ts joinAnchors`).
+- **Preuves** : l'essai échoue sur l'ancien code ; 20 fichiers d'essais voisins verts ; `tsc`, Biome et `pipeline-inventory --check` verts.
+- **Limites** : relief fabriqué, aucun vol joué dans la page ; coût en jeu non mesuré. Les pistes dépendent toujours un peu du relief chargé (registre).
+- **Suite** : Cervin et Yosemite à 9 et 3°, avant et après la grille de 9,6 m.
+
 ### 2027-01-02 02:55 UTC — Un film qui commence au zoom garde son relief (§8, §19 ; `fix/film-zoom-horloge`)
 
 - Contribution à la destination : un fondu ne dépend plus d'une horloge qui peut reculer ; un film montre le même sol que le jeu.
