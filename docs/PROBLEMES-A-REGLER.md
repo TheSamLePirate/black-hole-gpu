@@ -166,7 +166,7 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
   c'est le pas mesuré dans ses réponses brutes, au glacier comme dans la vallée, pour ses deux relevés. D'est en ouest les deux pas sont égaux : aucune ligne.
 - **Portée, déduite, pas vue** : tout le relief de la France, à tous les niveaux. Visible surtout sur une neige lisse, à longue focale.
 - **Pistes** : lisser du nord au sud sur un point et demi au décodage (gratuit, un peu moins de détail partout en France), ou demander deux fois plus de points dans ce sens (le double de données). Les deux changent le relief
-  de toute la France : à décider avec Sam.
+  de toute la France : à décider avec Sam. Troisième piste, conseillée : corriger dans les seules hauteurs d'une grille de zoom plus fine, sans toucher au sol lu par les appareils ([fiche de Z2](FICHE-ZOOM-RELIEF-FIN-2027-01-02.md) §5).
 
 ### ~~Nos essais ne comptent pas un refus de l'IGN comme un échec~~ réglé le 2 janvier 2027 (`fix/refus-ign`)
 
