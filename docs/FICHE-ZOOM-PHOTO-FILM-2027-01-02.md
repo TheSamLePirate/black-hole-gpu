@@ -1,6 +1,6 @@
 # Fiche : le zoom net en photo, en film, au drone (Z4, seconde moitié ; 2 janvier 2027)
 
-**Statut : fiche avant code, à accorder.** Accord de Sam sur le lot : « ok pour tout ». Suite de [la première moitié](ETUDE-IMAGES-ZOOM-2027-01-01.md).
+**Statut : A et B accordés le 2 janvier ; A fait ([avant et après](progress/cadrages/film-zoom-avant-apres.jpg)), B après la mesure du §4.3.** Accord de Sam sur le lot : « ok pour tout ». Suite de [la première moitié](ETUDE-IMAGES-ZOOM-2027-01-01.md).
 
 **En bref.** La photo enregistrée est déjà nette. Deux choses ne le sont pas : le « Rendu » d'une image, et le relief d'un film, déformé par un défaut déjà en ligne. Le drone et la caméra secondaire n'ont rien à
 corriger.
@@ -21,14 +21,15 @@ Essayé dans la vraie page (MacBook, Cervin, champ 9°, tuiles du disque) ; [pla
 
 **Causes, lues et mesurées**
 - **Film** : au départ, l'horloge passe de celle de la page à celle du film, qui était 5,6 s en arrière. Le fondu de la grille du zoom vaut alors 7,9 au lieu de 0 à 1, et les hauteurs sont extrapolées. D'après la formule, il
-  s'arrange quand l'horloge du film a rattrapé son retard (pas essayé). Les fondus du relief ordinaire (`terrain-cache.ts share`) ont la même formule sans borne.
+  s'arrange quand l'horloge du film a rattrapé son retard (pas essayé). *Corrigé en codant A* : le relief ordinaire suit l'horloge de la page, il n'est pas touché ;
+  les ombres d'horizon de la Lune et des planètes l'étaient.
 - **Rendu d'une image** : il passe par l'ancien calcul, rayon par rayon, qui ne lit ni les photos fines ni la grille du zoom.
 
 ## 2. Ce que je propose
 
 | | Lot | Ce que Sam verrait | Mon temps, estimé |
 |---|---|---|---|
-| A | **Horloge du film** : un fondu reste entre 0 et 1, et une horloge qui recule le termine au lieu de l'allonger ; pour les deux grilles | des films au zoom avec le bon relief | 20 min |
+| A | **Horloge du film** : un fondu reste entre 0 et 1, et une horloge qui recule le termine au lieu de l'allonger ; pour la grille du zoom et les ombres d'horizon de la Lune et des planètes | des films au zoom avec le bon relief | 20 min |
 | B | **« Rendu » d'une image près du sol** : fait par le dessin du jeu, comme une image de film (plusieurs sous-images moyennées), et non plus par l'ancien calcul. L'espace et le trou noir ne changent pas | un rendu aussi net que l'écran | 1 h |
 | — | Drone, caméra secondaire | rien à faire maintenant | 0 |
 

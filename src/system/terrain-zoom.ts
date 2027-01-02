@@ -65,10 +65,21 @@ export class ZoomPlace {
   private start = 0;
   private last = 0;
 
-  /** A frame: `aim` the ground to refine (null: none), `dirty` whether the heights under it have changed. True: its heights to be baked
-   *  now, for `window`, into `slot`. */
-  step(now: number, aim: { lon: number; lat: number } | null, dirty: boolean): boolean {
-    const dt = Math.max(0, now - this.last);
+  /** A frame: `aim` the ground to refine (null: none), `dirty` whether the heights under it have changed, `whole` a film's first image —
+   *  no fade in it. True: its heights to be baked now, for `window`, into `slot`. */
+  step(now: number, aim: { lon: number; lat: number } | null, dirty: boolean, whole = false): boolean {
+    const baked = this.move(now, aim, dirty, whole);
+    if (whole) {
+      this.share = this.gone = 0;
+      this.old = null;
+      this.start = now - ZOOM_FADE_MS;
+    }
+    return baked;
+  }
+  private move(now: number, aim: { lon: number; lat: number } | null, dirty: boolean, whole: boolean): boolean {
+    const dt = whole ? ZOOM_FADE_MS : Math.max(0, now - this.last);
+    // (the clock stepped back — a film takes the renderer's to its own, seconds behind the page's —: the fade's start goes back with it)
+    if (now < this.last) this.start += now - this.last;
     this.last = now;
     if (this.window) this.share = Math.max(0, 1 - (now - this.start) / ZOOM_FADE_MS);
     if (!aim || Math.abs(aim.lat) > TERRAIN_CACHE_MAX_LAT) {
@@ -236,6 +247,7 @@ export class TerrainZoom {
   private seen = 0;
   private revision = "";
   private changedAt = 0;
+  private clock = 0;
 
   /** `code`: its module (zoomRasterShader), asked at the first zoom alone */
   constructor(
@@ -314,7 +326,7 @@ export class TerrainZoom {
       this.revision = revision;
       this.changedAt = now;
     }
-    return this.changedAt > 0 && now - this.changedAt >= QUIET_MS;
+    return this.changedAt !== 0 && now - this.changedAt >= QUIET_MS;
   }
 
   /**
@@ -332,8 +344,15 @@ export class TerrainZoom {
     revision: string,
     base: (level: number) => number,
     stamp: () => GPUComputePassDescriptor,
+    whole = false,
   ): boolean {
     if (this.failed) return false;
+    if (now < this.clock) {
+      // (stepped back, a film's: what was noted on it goes back with it — 0: nothing noted)
+      this.used += now - this.clock;
+      if (this.changedAt) this.changedAt = this.changedAt + now - this.clock || -1;
+    }
+    this.clock = now;
     if (aim) {
       this.used = now;
       this.prepare();
@@ -341,7 +360,7 @@ export class TerrainZoom {
     if (!this.ready) return false;
     const P = this.place;
     const was = { ...P, window: P.window, old: P.old };
-    if (P.step(now, aim, this.dirty(now, changes, revision))) {
+    if (P.step(now, aim, this.dirty(now, changes, revision), whole)) {
       const m = (this.made ??= this.make());
       const k = P.slot;
       if (!cache.bakeApart(enc, P.window!, ZOOM_LEVEL, tilesRef, { uniform: m.bake[k], heights: m.heights[k] }, stamp)) {

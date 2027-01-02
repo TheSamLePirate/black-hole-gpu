@@ -3330,7 +3330,7 @@ Paris jusqu'à `earthSettled` » chronométré par étape.
 
 <!-- pipeline-inventory:begin (bun scripts/pipeline-inventory.ts --write) -->
 
-_Généré le 2027-01-02T02:03:31Z sur `1bedc6f13` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
+_Généré le 2027-01-02T03:07:34Z sur `2c3564a6a` (arbre de travail). Ne pas éditer à la main : relancer l'outil._
 
 **189 sites de création de pipeline** (128 rendu, 61 calcul, dont 145 asynchrones) et 76 `createShaderModule` dans 59 fichiers ; **75 programmes WGSL** (37 fichiers .wgsl, 38 chaînes dans le TypeScript) ; **89 libellés de passes** du profileur GPU (+ 23 sites à libellé dynamique).
 
@@ -3459,10 +3459,10 @@ _Généré le 2027-01-02T02:03:31Z sur `1bedc6f13` (arbre de travail). Ne pas é
 | `src/renderer.ts:2301` | compute async | — | — |
 | `src/renderer.ts:8440` | compute async | — | `ep` |
 | `src/renderer.ts:9473` | compute async | `earth water: tiles` | — |
-| `src/renderer.ts:14300` | compute async | `cloudShadow` | `cloudShadow` |
-| `src/renderer.ts:14383` | compute async | `cloudLightVolume` | `cloudLightVolume` |
-| `src/renderer.ts:14466` | compute async | `skyAmbient` | `skyAmbient` |
-| `src/renderer.ts:17954` | compute async | `precision probe` | `probe` |
+| `src/renderer.ts:14309` | compute async | `cloudShadow` | `cloudShadow` |
+| `src/renderer.ts:14392` | compute async | `cloudLightVolume` | `cloudLightVolume` |
+| `src/renderer.ts:14475` | compute async | `skyAmbient` | `skyAmbient` |
+| `src/renderer.ts:17967` | compute async | `precision probe` | `probe` |
 | `src/scanner/pass.ts:261` | compute async | `scanner` | `scan` |
 | `src/sea/fft-gpu.ts:131` | compute | — | — |
 | `src/sea/near-sea.ts:573` | compute async | — | — |
@@ -3570,8 +3570,8 @@ _Généré le 2027-01-02T02:03:31Z sur `1bedc6f13` (arbre de travail). Ne pas é
 | `src/system/terrain-raster.ts:1708` | render async | `eots thermal ground` | `thermalVs`, `thermalFs` |
 | `src/system/terrain-raster.ts:1786` | compute async | `stage 0 wire prep` | `wirePrep` |
 | `src/system/terrain-raster.ts:1791` | render async | `stage 0 wire` | `wireVs`, `wireFs` |
-| `src/system/terrain-zoom.ts:272` | render async | `terrain zoom grid` | `terrainVs`, `ringFs` |
-| `src/system/terrain-zoom.ts:280` | render async | `terrain zoom shadow` | `terrainSunVs` |
+| `src/system/terrain-zoom.ts:284` | render async | `terrain zoom grid` | `terrainVs`, `ringFs` |
+| `src/system/terrain-zoom.ts:292` | render async | `terrain zoom shadow` | `terrainSunVs` |
 | `src/system/thermal-view.ts:295` | render async | `eots target mesh` | `meshVs`, `meshFs` |
 | `src/system/thermal-view.ts:319` | render async | `eots hot spots` | `hotVs`, `hotFs` |
 | `src/system/thermal-view.ts:355` | render async | `eots composite` | `fullVs`, `compositeFs` |
@@ -3717,36 +3717,36 @@ _Généré le 2027-01-02T02:03:31Z sur `1bedc6f13` (arbre de travail). Ne pas é
 | `earth water open (raster)` | `src/renderer.ts:9655` | 1 |
 | `earth water: finishing` | `src/renderer.ts:9666` | 1 |
 | `beam` | `src/renderer.ts:9724` | 1 |
-| `temporal` | `src/renderer.ts:10322` | 2 |
-| `taau` | `src/renderer.ts:10499` | 1 |
-| `stars` | `src/renderer.ts:10541` | 1 |
-| `motion blur` | `src/renderer.ts:10661` | 1 |
-| `occlusion depth` | `src/renderer.ts:10694` | 1 |
-| `denoise` | `src/renderer.ts:10726` | 1 |
-| `polarization` | `src/renderer.ts:10882` | 1 |
-| `shore lights gathered` | `src/renderer.ts:10999` | 1 |
-| `shore lights` | `src/renderer.ts:11000` | 1 |
-| `traffic lamps` | `src/renderer.ts:11019` | 1 |
-| `lighthouse lamps` | `src/renderer.ts:11051` | 1 |
-| `lighthouse glints` | `src/renderer.ts:11073` | 1 |
-| `lighthouse beams` | `src/renderer.ts:11093` | 1 |
-| `depth of field` | `src/renderer.ts:11120` | 1 |
-| `lens flare meter` | `src/renderer.ts:11130` | 1 |
-| `light meter` | `src/renderer.ts:11156` | 1 |
-| `display` | `src/renderer.ts:13731` | 2 |
-| `clouds' shadow map` | `src/renderer.ts:14333` | 1 |
-| `clouds' light volume` | `src/renderer.ts:14415` | 1 |
-| `sky ambient` | `src/renderer.ts:14498` | 1 |
-| `terrain zoom grid` | `src/renderer.ts:15546` | 1 |
-| `clouds' history` | `src/renderer.ts:15794` | 1 |
-| `body raster heights` | `src/renderer.ts:16544` | 1 |
-| `trees' feet` | `src/renderer.ts:16862` | 1 |
-| `scenery raster cull` | `src/renderer.ts:16871` | 1 |
-| `ground occlusion` | `src/renderer.ts:16938` | 1 |
-| `trees' shadow map` | `src/renderer.ts:16943` | 1 |
-| `horizon bake` | `src/renderer.ts:17251` | 1 |
-| `gis drape` | `src/renderer.ts:17454` | 1 |
-| `gis lines` | `src/renderer.ts:17471` | 1 |
+| `temporal` | `src/renderer.ts:10331` | 2 |
+| `taau` | `src/renderer.ts:10508` | 1 |
+| `stars` | `src/renderer.ts:10550` | 1 |
+| `motion blur` | `src/renderer.ts:10670` | 1 |
+| `occlusion depth` | `src/renderer.ts:10703` | 1 |
+| `denoise` | `src/renderer.ts:10735` | 1 |
+| `polarization` | `src/renderer.ts:10891` | 1 |
+| `shore lights gathered` | `src/renderer.ts:11008` | 1 |
+| `shore lights` | `src/renderer.ts:11009` | 1 |
+| `traffic lamps` | `src/renderer.ts:11028` | 1 |
+| `lighthouse lamps` | `src/renderer.ts:11060` | 1 |
+| `lighthouse glints` | `src/renderer.ts:11082` | 1 |
+| `lighthouse beams` | `src/renderer.ts:11102` | 1 |
+| `depth of field` | `src/renderer.ts:11129` | 1 |
+| `lens flare meter` | `src/renderer.ts:11139` | 1 |
+| `light meter` | `src/renderer.ts:11165` | 1 |
+| `display` | `src/renderer.ts:13740` | 2 |
+| `clouds' shadow map` | `src/renderer.ts:14342` | 1 |
+| `clouds' light volume` | `src/renderer.ts:14424` | 1 |
+| `sky ambient` | `src/renderer.ts:14507` | 1 |
+| `terrain zoom grid` | `src/renderer.ts:15556` | 1 |
+| `clouds' history` | `src/renderer.ts:15805` | 1 |
+| `body raster heights` | `src/renderer.ts:16555` | 1 |
+| `trees' feet` | `src/renderer.ts:16873` | 1 |
+| `scenery raster cull` | `src/renderer.ts:16882` | 1 |
+| `ground occlusion` | `src/renderer.ts:16949` | 1 |
+| `trees' shadow map` | `src/renderer.ts:16954` | 1 |
+| `horizon bake` | `src/renderer.ts:17263` | 1 |
+| `gis drape` | `src/renderer.ts:17467` | 1 |
+| `gis lines` | `src/renderer.ts:17484` | 1 |
 | `ship: shadow on the sea` | `src/ship.ts:3349` | 1 |
 | `ship probe: mips` | `src/ship.ts:3368` | 1 |
 | `ship probe: GGX` | `src/ship.ts:3380` | 1 |
@@ -3777,20 +3777,20 @@ Libellés dynamiques (calculés à l'exécution) :
 - `src/renderer.ts:9303` — `label`
 - `src/renderer.ts:9391` — `label`
 - `src/renderer.ts:9392` — `label`
-- `src/renderer.ts:10898` — `label`
-- `src/renderer.ts:11639` — `name`
-- `src/renderer.ts:11667` — `name`
-- `src/renderer.ts:11707` — `name`
-- `src/renderer.ts:11781` — `name`
-- `src/renderer.ts:11863` — `name`
-- `src/renderer.ts:14857` — `label`
-- `src/renderer.ts:15706` — `label`
-- `src/renderer.ts:16550` — `label`
-- `src/renderer.ts:16595` — `label`
-- `src/renderer.ts:16902` — `label`
-- `src/renderer.ts:16969` — `label`
-- `src/renderer.ts:18104` — `label`
-- `src/renderer.ts:18114` — `label`
+- `src/renderer.ts:10907` — `label`
+- `src/renderer.ts:11648` — `name`
+- `src/renderer.ts:11676` — `name`
+- `src/renderer.ts:11716` — `name`
+- `src/renderer.ts:11790` — `name`
+- `src/renderer.ts:11872` — `name`
+- `src/renderer.ts:14867` — `label`
+- `src/renderer.ts:15717` — `label`
+- `src/renderer.ts:16561` — `label`
+- `src/renderer.ts:16606` — `label`
+- `src/renderer.ts:16913` — `label`
+- `src/renderer.ts:16980` — `label`
+- `src/renderer.ts:18117` — `label`
+- `src/renderer.ts:18127` — `label`
 - `src/sea/near-sea.ts:883` — `label`
 - `src/ship.ts:1400` — `label`
 
@@ -3830,8 +3830,8 @@ Leur coût n'apparaît que dans l'intervalle de complétion de la frame (ou d'un
 | weather formations | `src/noise3d.ts:400` |
 | giant cloud formations | `src/noise3d.ts:405` |
 | render pass | `src/renderer.ts:6600` |
-| compute pass | `src/renderer.ts:10588` |
-| compute pass | `src/renderer.ts:17974` |
+| compute pass | `src/renderer.ts:10597` |
+| compute pass | `src/renderer.ts:17987` |
 | compute pass | `src/sea/fft-gpu.ts:279` |
 | compute pass | `src/sea/fft-gpu.ts:283` |
 | render pass | `src/ship.ts:5219` |

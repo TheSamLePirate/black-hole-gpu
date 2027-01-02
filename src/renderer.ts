@@ -345,7 +345,7 @@ import { cameraFrame, gpuTheta, homePosition, type CameraFrame } from "./camera"
 import { type FrameDesc, nextFrameDesc } from "./frame-desc";
 import { craftInstanceOf, decodeSurface, farRecordOf, halfs, type SurfaceAt } from "./system/surface-id";
 import { PARAMS, PARAMS_FLOATS, PARAMS_SIZE, PARAMS_V4 } from "./gen/params-layout";
-import { frameNow } from "./frameclock";
+import { fadedIn, frameNow } from "./frameclock";
 import { mouth, radius, setSceneTime } from "./wormhole";
 import {
   BODY_PLANET,
@@ -9982,6 +9982,15 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   /** a film being captured frame by frame (__bh.film — PLAN-VIDEOS-PROMO PV0): its shutter, a share of each frame's motion (0.5: 180°); the
    *  renderer's clock the film's (frameNow) while it is set */
   film: { shutter: number } | null = null;
+  /** the last film seen, its clock at its first image; whether this is that image — drawn again and again while its data come in, its clock
+   *  still —: no fade in it */
+  private filmFirst: { film: object; at: number } | null = null;
+  private filmOpening = false;
+  private filmOpens(): boolean {
+    if (!this.film) return false;
+    if (this.filmFirst?.film !== this.film) this.filmFirst = { film: this.film, at: frameNow() };
+    return frameNow() === this.filmFirst.at;
+  }
 
   private encodeTemporal(enc: GPUCommandEncoder, t: Target, s: Settings): boolean {
     const d = this.device;
@@ -14528,8 +14537,9 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
   private horizonRead = false;
   private horizonDummy: GPUTexture | null = null;
   private horizonRow = new Float32Array(8);
-  /** when the maps' row turned on (performance.now; 0: off) — its fade-in's start */
-  private horizonOnAt = 0;
+  /** how far the maps' row has faded in, 0 … 1, and when that was (−1: off) */
+  private horizonShare = 0;
+  private horizonAt = -1;
   sunShadowOn = true;
   private sunTableOn = false;
   private sunOut = new Float32Array(12);
@@ -15544,6 +15554,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
         `${this.earthMaps.tier}|${seaTide()}`,
         (lv) => TABLE_TERRAIN + TERRAIN_CACHE_HEADER + lv * TERRAIN_CACHE_NODE_VEC4S,
         () => this.prof.pass("terrain zoom grid"),
+        this.filmOpening,
       );
     if (!draws) return null;
     const cv = this.context.canvas as HTMLCanvasElement;
@@ -17215,6 +17226,7 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
     // image reads, its version in the frame's description)
     // (RV8: a film captured — no cadence kept —, the pages all published, the loads started as they come)
     this.earthTiles.film = !!this.film && this.earthTiles.filmUnbounded;
+    this.filmOpening = this.filmOpens();
     this.earthTiles.publish();
     this.frameDesc.pages = { version: this.earthTiles.pages.version, waiting: this.earthTiles.pages.size };
     if (s.earthTerrainRasterView === "off" && !s.earthTerrainRasterUse && s.earthPipeline !== "raster") this.terrainRaster?.suspend();
@@ -17255,9 +17267,10 @@ fn main(@builtin(global_invocation_id) g: vec3u) {
       // weight faded in over 1.5 s from the bake's end — H3: the long shadows never pop in)
       const row = this.horizonMaps.tableRows(hzOn && this.hdMap.dem ? this.hdMap.name : null);
       if (row[0]! > 0) {
-        if (!this.horizonOnAt) this.horizonOnAt = this.frameMs();
-        row[0] = Math.min(1, (this.frameMs() - this.horizonOnAt) / 1500);
-      } else this.horizonOnAt = 0;
+        const now = this.frameMs();
+        row[0] = this.horizonShare = this.horizonAt < 0 ? 0 : fadedIn(this.horizonShare, this.horizonAt, now, 1500);
+        this.horizonAt = now;
+      } else this.horizonAt = -1;
       if (row.some((v, i) => v !== this.horizonRow[i])) {
         this.horizonRow = row;
         this.device.queue.writeBuffer(this.bodyBuf, TABLE_HORIZON * 16, row);

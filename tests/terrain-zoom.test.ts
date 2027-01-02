@@ -26,6 +26,7 @@ import {
   zoomUniform,
 } from "../src/system/terrain-zoom";
 
+import { fadedIn } from "../src/frameclock";
 import { gridFor, type SeenGround, seenAt } from "../src/system/terrain-zoom-sight";
 
 const D = Math.PI / 180;
@@ -192,6 +193,61 @@ test("a fast turn: the grid is elsewhere at once, from the coarser ground", () =
   expect(q.step(300, near, false)).toBe(false);
   expect(q.step(ZOOM_FADE_MS + 10, near, false)).toBe(true);
   expect(q.old).not.toBeNull();
+});
+
+test("the clock steps back — a film begins, seconds behind the page's —: the fade goes on from where it was, never past its two ends", () => {
+  // (2 Jan 2027: a film begun under a zoom had it at 7.9, the heights thrown that far past the two they should lie between)
+  for (const back of [500, 5600, 600_000]) {
+    const p = new ZoomPlace();
+    p.step(600_000, AIM, false);
+    p.step(600_200, AIM, false);
+    const was = p.share;
+    p.step(600_200 - back, AIM, false);
+    expect(p.share).toBeCloseTo(was, 9);
+    // (a film's steps, 24 a second: over within its own 0.8 s)
+    let worst = 0;
+    for (let k = 1; k <= 20; k++) {
+      p.step(600_200 - back + (k * 1000) / 24, AIM, false);
+      worst = Math.max(worst, p.share);
+    }
+    expect(worst).toBeLessThanOrEqual(was);
+    expect(p.share).toBe(0);
+  }
+  // (settled, it stays so; going, it goes on going)
+  const q = new ZoomPlace();
+  q.step(10_000, AIM, false);
+  q.step(20_000, AIM, false);
+  q.step(3000, AIM, false);
+  expect([q.share, q.gone]).toEqual([0, 0]);
+  q.step(3400, null, false);
+  q.step(100, null, false);
+  expect(q.gone).toBeCloseTo(0.5, 9);
+});
+test("a fade-in kept by its share — the Moon's long shadows —: a clock that steps back leaves it where it was", () => {
+  let share = 0,
+    at = 9000;
+  for (const now of [9300, 9600, 4000, 4300, 4300, 4600, 9000]) {
+    const was = share;
+    share = fadedIn(share, at, now, 1500);
+    at = now;
+    expect(share).toBeGreaterThanOrEqual(was);
+    expect(share).toBeLessThanOrEqual(1);
+  }
+  expect(share).toBe(1);
+  // (the witness: counted from its start, it went under nought — the shadows lit)
+  expect(Math.min(1, (4000 - 9000) / 1500)).toBeLessThan(-3);
+});
+test("a film's first image: the ground settled in it, not half-way from the coarse one", () => {
+  const p = new ZoomPlace();
+  expect(p.step(0, AIM, false, true)).toBe(true);
+  expect([p.share, p.gone]).toEqual([0, 0]);
+  const q = new ZoomPlace();
+  q.step(0, AIM, false);
+  q.step(100, AIM, false, true);
+  expect([q.share, q.gone, q.old]).toEqual([0, 0, null]);
+  // (a zoom that ends there: gone at once)
+  q.step(100, null, false, true);
+  expect(q.window).toBeNull();
 });
 
 test("its nodes on the coarser grids are theirs, and the ring is cut only under its settled part", () => {

@@ -268,16 +268,20 @@ test("a compile out of the browser's cache teaches a learning queue nothing", as
   expect(queue.stallLimit).toBe(Number.POSITIVE_INFINITY);
   const slow = deferred<string>();
   let stalled = 0;
+  let began = Number.NaN;
   const a = queue.run(
     () => true,
-    () => slow.promise,
+    () => ((began = performance.now()), slow.promise),
     () => stalled++,
   );
   await Bun.sleep(120);
   expect(stalled).toBe(0);
+  // (the compile as long as it truly was: a timer may wake a tenth of a millisecond early — 359.6 for 360, on the CI, 2 Jan 2027)
+  const took = performance.now() - began;
   slow.resolve("real");
   expect(await a).toBe("real");
-  expect(queue.stallLimit).toBeGreaterThanOrEqual(360);
+  expect(took).toBeGreaterThan(100);
+  expect(queue.stallLimit).toBeGreaterThanOrEqual(3 * took);
 });
 
 test("the camera's tracer takes a second slot beside a running compile that is not urgent, not beside an urgent one", async () => {

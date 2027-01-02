@@ -210,12 +210,25 @@ distance (`src/system/far-feet.ts`, `drawn-ground.ts`) : la règle des bâtiment
 - **Restent** : un tronc de moins d'un pixel n'est pas dessiné, d'où quelques buissons d'En-Vau un peu détachés de la crête ; là où l'IGN met la forêt dans le sol lointain (calculé : au-delà de 5 à 7 km, de 2,5 à 3,5 avec le
   réglage « normal » de la portée du détail), un arbre est posé sur ce sol-là : monté de plus de 2 m pour 1 % des arbres d'En-Vau sur la grille à 153 m. **Pas mesuré** : kerr-mini, iPad.
 
-### Un film qui commence au zoom déforme le relief ; le « Rendu » d'une image au zoom reste flou (relevés le 2 janvier 2027)
+### ~~Un film qui commence au zoom déforme le relief~~ : corrigé (2 janvier 2027)
 
-- **Vu** (MacBook, Cervin, champ 9°, [planche](progress/cadrages/zoom-photo-film-etat.jpg)) : grands triangles à la place du relief, de la première à la dernière des 30 images du film.
-- **Cause du film** : l'horloge recule au départ (5,6 s ici), et le fondu de la grille du zoom vaut 7,9 au lieu de rester entre 0 et 1 (`terrain-zoom.ts ZoomPlace.step`). Même formule sans borne dans `terrain-cache.ts share`.
-- **Cause du rendu** : l'ancien calcul, rayon par rayon, ne lit ni les photos fines ni la grille du zoom.
-- **Pas corrigé** : proposé dans [la fiche](FICHE-ZOOM-PHOTO-FILM-2027-01-02.md).
+- **Vu** (MacBook, Cervin, champ 9°) : grands triangles à la place du relief, de la première à la dernière des 30 images du film. [Avant et après](progress/cadrages/film-zoom-avant-apres.jpg).
+- **Cause** : au départ d'un film, le moteur passe de l'horloge de la page à celle du film, 5 à 6 s en arrière ici. Le fondu de la grille du zoom valait alors 7,9 au lieu de rester entre 0 et 1.
+- **Corrigé** : le fondu reprend où il en était (`terrain-zoom.ts ZoomPlace`), et la première image d'un film a déjà son relief définitif (`renderer.ts filmOpens`). Même défaut, lu dans le code, pour les ombres d'horizon de la Lune
+  et des planètes : corrigé aussi (`frameclock.ts fadedIn`), **pas essayé dans un vrai film**. Sans zoom, rien ne change : l'ancien et le nouveau film diffèrent autant que deux passages de l'ancien.
+- **Les autres fondus du sol ne sont pas touchés** : relief, ombres d'horizon de la Terre et bâtiments lointains suivent l'horloge de la page, qui ne recule pas.
+
+### Après le départ d'un film, des rythmes du moteur attendent que son horloge rattrape celle de la page (lu dans le code le 2 janvier 2027)
+
+- **Lu, pas mesuré** (`renderer.ts`, lectures de `frameMs()`) : carte d'ombre du relief redessinée (`sunBuildsAt`), sonde de lumière (`probeAt`, `keyLight`), marée, couleurs du sol (`imageryAt`), exposition après un changement de
+  scène (`sceneAt`). Ils ne se déforment pas, ils tardent de quelques secondes de film.
+- **Vu une fois** : au Cervin, le film est plus sombre que la vue (neige grise au lieu de blanche). L'exposition est peut-être l'un de ces rythmes, à vérifier.
+- **Piste** : une seule horloge pour le moteur, qui garde son élan au départ et à la fin d'un film. Plus large que le défaut ci-dessus : elle changerait tous les films.
+
+### Le « Rendu » d'une image près du sol reste flou au zoom (relevé le 2 janvier 2027)
+
+- **Cause** : il passe par l'ancien calcul, rayon par rayon, qui ne lit ni les photos fines ni la grille du zoom ([planche](progress/cadrages/zoom-photo-film-etat.jpg)).
+- **Accordé, à faire** : [la fiche](FICHE-ZOOM-PHOTO-FILM-2027-01-02.md), lot B.
 
 ### Le sol lointain saute quand une grille avance (mesuré le 2 janvier 2027)
 

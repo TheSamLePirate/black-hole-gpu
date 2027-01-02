@@ -406,6 +406,15 @@ sa mutation à 100 %. **DS7 fait** (11 déc.) : deux drones photo stabilisés, r
 
 ## Journal
 
+### 2027-01-02 03:45 UTC — Un film qui commence au zoom garde son relief (§8, §19 ; `fix/film-zoom-horloge`)
+
+- Contribution à la destination : un fondu ne dépend plus d'une horloge qui peut reculer ; un film montre le même sol que le jeu.
+- Réalisé : `terrain-zoom.ts` (fondu borné, première image d'un film posée), `frameclock.ts fadedIn` (ombres d'horizon de la Lune et des planètes), `renderer.ts`. Essai `async-resource` rendu exact : il échouait pour un réveil 0,1 ms trop tôt.
+- Observé (M1 Max, Cervin, champ 9°) : relief déformé sur 30 images avant, juste dès la première après ([planche](docs/progress/cadrages/film-zoom-avant-apres.jpg)). Sans zoom : 1 945 à 16 626 points changés entre ancien et
+  nouveau, 2 087 à 19 637 entre deux passages de l'ancien.
+- Gardes : `tests/terrain-zoom.test.ts` (les essais de l'horloge échouent sur l'ancien code). Aucun programme graphique changé ; le contact au sol ne lit pas cette grille (`the ground touched never reads it`).
+- Limites : les ombres d'horizon ne sont pas essayées dans un vrai film ; d'autres rythmes du moteur attendent encore après le départ d'un film (registre).
+
 ### 2027-01-02 02:25 UTC — Le coût du littoral en pente, mesuré sur un Mac au calme : au-dessus de la limite en montagne (§8)
 
 - Contribution à la destination : un chiffre prouvé par son témoin et son A/A, à la définition du joueur, à la place d'un « non mesuré ».
